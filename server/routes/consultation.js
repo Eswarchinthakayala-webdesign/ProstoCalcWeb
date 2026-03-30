@@ -15,12 +15,18 @@ router.get('/get_consultation_requests', async (req, res) => {
             sql = `
                 SELECT r.*, p.full_name as patient_name, 
                 (SELECT id FROM chats WHERE appointment_id IN (SELECT id FROM appointments WHERE request_id = r.id) LIMIT 1) as chat_id,
-                a.visit_status, a.scheduled_date, a.rescheduled_from
+                a.visit_status, a.scheduled_date, a.scheduled_time, a.rescheduled_from,
+                tp.total_cost as estimated_cost,
+                (SELECT GROUP_CONCAT(treatment_name SEPARATOR ', ') FROM treatment_plan_items WHERE plan_id = tp.id) as treatment_name,
+                (SELECT SUM(sessions_estimate) FROM treatment_plan_items WHERE plan_id = tp.id) as number_of_visits
                 FROM consultation_requests r 
                 JOIN patients p ON r.patient_id = p.id 
                 LEFT JOIN (
                     SELECT * FROM appointments WHERE id IN (SELECT MAX(id) FROM appointments GROUP BY request_id)
                 ) a ON r.id = a.request_id
+                LEFT JOIN (
+                    SELECT * FROM treatment_plans WHERE id IN (SELECT MAX(id) FROM treatment_plans GROUP BY request_id)
+                ) tp ON r.id = tp.request_id
                 WHERE r.dentist_id = ? 
                 ORDER BY r.requested_at DESC
             `;
@@ -28,12 +34,18 @@ router.get('/get_consultation_requests', async (req, res) => {
             sql = `
                 SELECT r.*, d.full_name as dentist_name, d.clinic_name, 
                 (SELECT id FROM chats WHERE appointment_id IN (SELECT id FROM appointments WHERE request_id = r.id) LIMIT 1) as chat_id,
-                a.visit_status, a.scheduled_date, a.rescheduled_from
+                a.visit_status, a.scheduled_date, a.scheduled_time, a.rescheduled_from,
+                tp.total_cost as estimated_cost,
+                (SELECT GROUP_CONCAT(treatment_name SEPARATOR ', ') FROM treatment_plan_items WHERE plan_id = tp.id) as treatment_name,
+                (SELECT SUM(sessions_estimate) FROM treatment_plan_items WHERE plan_id = tp.id) as number_of_visits
                 FROM consultation_requests r 
                 JOIN dentists d ON r.dentist_id = d.id 
                 LEFT JOIN (
                     SELECT * FROM appointments WHERE id IN (SELECT MAX(id) FROM appointments GROUP BY request_id)
                 ) a ON r.id = a.request_id
+                LEFT JOIN (
+                    SELECT * FROM treatment_plans WHERE id IN (SELECT MAX(id) FROM treatment_plans GROUP BY request_id)
+                ) tp ON r.id = tp.request_id
                 WHERE r.patient_id = ? 
                 ORDER BY r.requested_at DESC
             `;
@@ -102,7 +114,7 @@ router.post('/send_consultation_request', async (req, res) => {
             [dentist_id, `${patientName} has requested a consultation: "${message.substring(0, 50)}${message.length > 50 ? '...' : ''}"`, requestId]
         );
 
-        res.json({ status: 'success', message: 'Request sent successfully.' });
+        res.json({ status: 'success', message: 'Request sent successfully.', id: requestId });
     } catch (err) {
         res.json({ status: 'error', message: err.message });
     }
@@ -273,7 +285,7 @@ router.get('/get_calendar_events', async (req, res) => {
 
             // Allow slots to be visualized on the calendar
             const [slots] = await db.execute(`
-                SELECT id, dentist_id, date, start_time, end_time, slot_status, slot_label, color_code,
+                SELECT id, dentist_id, date, start_time, end_time, slot_status, slot_label, color_tag,
                        DATE_FORMAT(date, '%Y-%m-%d') as event_date
                 FROM dentist_schedule_slots
                 WHERE dentist_id = ?
@@ -308,7 +320,7 @@ router.get('/get_calendar_events', async (req, res) => {
                 dentist_name: "",
                 event_type: 'SLOT',
                 event_date: slot.event_date,
-                color_code: slot.color_code || '#0D9488',
+                color_tag: slot.color_tag || '#0D9488',
                 slot_label: slot.slot_label,
                 end_time: slot.end_time
             }));
@@ -362,15 +374,28 @@ router.get('/get_dentist_schedule', async (req, res) => {
     if (!dentist_id) return res.json({ status: 'error', message: 'Missing dentist_id' });
 
     try {
+        // Include appointments for the specific date:
+        // 1. Regular appointments on the selected date
+        // 2. Postponed appointments that were originally scheduled for this date
         const appointmentSql = `
-            SELECT a.*, cr.patient_id, p.full_name as patient_name, p.email as patient_email
+            SELECT a.*, 
+                cr.patient_id, 
+                p.full_name as patient_name, 
+                p.email as patient_email,
+                rescheduled.scheduled_date as new_date,
+                rescheduled.scheduled_time as new_time
             FROM appointments a
             JOIN consultation_requests cr ON a.request_id = cr.id
             JOIN patients p ON cr.patient_id = p.id
-            WHERE cr.dentist_id = ? AND a.scheduled_date = ?
+            LEFT JOIN appointments rescheduled ON rescheduled.rescheduled_from = a.id
+            WHERE cr.dentist_id = ? 
+            AND (
+                a.scheduled_date = ? 
+                OR (a.visit_status = 'postponed' AND a.scheduled_date = ?)
+            )
             ORDER BY a.scheduled_time ASC, a.id ASC
         `;
-        const [appointments] = await db.execute(appointmentSql, [dentist_id, date]);
+        const [appointments] = await db.execute(appointmentSql, [dentist_id, date, date]);
 
         const [slots] = await db.execute('SELECT * FROM dentist_schedule_slots WHERE dentist_id = ? AND date = ? ORDER BY start_time ASC', [dentist_id, date]);
 
@@ -385,12 +410,12 @@ router.get('/get_dentist_schedule', async (req, res) => {
 
 // Manage Schedule Slots
 router.post('/manage_schedule_slots', async (req, res) => {
-    const { action, dentist_id, date, start_time, end_time, slot_label, color_code, slot_id } = req.body;
+    const { action, dentist_id, date, start_time, end_time, slot_label, color_tag, slot_id } = req.body;
     if (!dentist_id || !action) return res.json({ status: 'error', message: 'Missing parameters.' });
 
     try {
         if (action === 'add') {
-            await db.execute('INSERT INTO dentist_schedule_slots (dentist_id, date, start_time, end_time, slot_status, slot_label, color_code) VALUES (?, ?, ?, ?, "available", ?, ?)', [dentist_id, date, start_time, end_time, slot_label || 'Available Slot', color_code || '#0D9488']);
+            await db.execute('INSERT INTO dentist_schedule_slots (dentist_id, date, start_time, end_time, slot_status, slot_label, color_tag) VALUES (?, ?, ?, ?, "available", ?, ?)', [dentist_id, date, start_time, end_time, slot_label || 'Available Slot', color_tag || '#0D9488']);
         } else if (action === 'remove') {
             await db.execute('DELETE FROM dentist_schedule_slots WHERE id = ? AND dentist_id = ?', [slot_id, dentist_id]);
         } else if (action === 'block') {
@@ -410,9 +435,9 @@ router.get('/check_request_status', async (req, res) => {
     if (!patient_id || !dentist_id) return res.json({ status: 'error', message: 'Missing parameters.' });
 
     try {
-        const [rows] = await db.execute("SELECT status FROM consultation_requests WHERE patient_id = ? AND dentist_id = ? AND status IN ('PENDING', 'APPROVED') ORDER BY requested_at DESC LIMIT 1", [patient_id, dentist_id]);
+        const [rows] = await db.execute("SELECT id, status FROM consultation_requests WHERE patient_id = ? AND dentist_id = ? AND status IN ('PENDING', 'APPROVED') ORDER BY requested_at DESC LIMIT 1", [patient_id, dentist_id]);
         if (rows.length > 0) {
-            res.json({ status: 'success', exists: true, request_status: rows[0].status });
+            res.json({ status: 'success', exists: true, request_status: rows[0].status, id: rows[0].id });
         } else {
             res.json({ status: 'success', exists: false });
         }

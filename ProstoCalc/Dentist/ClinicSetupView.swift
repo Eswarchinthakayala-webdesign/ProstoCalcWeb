@@ -41,18 +41,65 @@ struct ClinicSetupView: View {
     
     var body: some View {
         ZStack {
+            
+            // Background
             DentalBackgroundView(animate: true, isDentist: true)
-            ScrollView {
-                mainContent
+                .ignoresSafeArea()
+            
+            VStack(spacing: 0) {
+                
+                // MARK: Fixed Header
+                HStack {
+                    Button(action: {
+                        if let onBack = onBack {
+                            onBack()
+                        } else {
+                            dismiss()
+                        }
+                    }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(Color(hex: "2DD4BF"))
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(Color.white))
+                            .shadow(color: .black.opacity(0.1), radius: 5, y: 2)
+                    }
+                    
+                    Spacer()
+                    
+                    Text("Clinical Registry")
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .foregroundColor(Color(white: 0.2))
+                    
+                    Spacer()
+                    
+                    // symmetry spacer
+                    Color.clear.frame(width: 44, height: 44)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(.clear)   // transparent header
+                
+                
+                // MARK: Scroll Content
+                ScrollView {
+                    mainContent
+                        .padding(.top, 10)
+                }
             }
         }
         .navigationBarHidden(true)
+        
         .alert(isPresented: $showAlert) {
-            Alert(title: Text("Registry Status"), message: Text(alertMessage), dismissButton: .default(Text("OK"), action: {
-                if alertMessage.contains("Success") {
-                    onComplete()
-                }
-            }))
+            Alert(
+                title: Text("Registry Status"),
+                message: Text(alertMessage),
+                dismissButton: .default(Text("OK"), action: {
+                    if alertMessage.contains("Success") {
+                        onComplete()
+                    }
+                })
+            )
         }
     }
 
@@ -66,23 +113,7 @@ struct ClinicSetupView: View {
 
     private var headerSection: some View {
         VStack(spacing: 16) {
-            HStack {
-                Button(action: {
-                    if let onBack = onBack {
-                        onBack()
-                    } else {
-                        dismiss()
-                    }
-                }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.teal)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(Color.white.opacity(0.8)))
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 20)
+         
             
             ZStack {
                 Circle()
@@ -97,17 +128,17 @@ struct ClinicSetupView: View {
             }
             
             VStack(spacing: 8) {
-                Text("Clinical Registry")
+                Text("Initialize Practice")
                     .font(.system(size: 32, weight: .bold, design: .rounded))
                     .foregroundColor(.dentalDarkBlue)
                 
-                Text("Initialize your professional practice profile")
+                Text("Complete your professional profile")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(.secondary)
                     .tracking(0.5)
             }
         }
-        .padding(.top, 20)
+        .padding(.top, 0)
     }
 
     private var registrationCard: some View {
@@ -162,7 +193,7 @@ struct ClinicSetupView: View {
                         .font(.system(size: 9, weight: .black))
                         .foregroundColor(.gray.opacity(0.5))
                         .padding(.leading, 12)
-                    
+                
                     TextEditor(text: $clinicAddress)
                         .font(.system(size: 14))
                         .frame(height: 90)
@@ -175,9 +206,15 @@ struct ClinicSetupView: View {
             }
         }
         .padding(30)
-        .background(Color.white.opacity(0.7).background(.ultraThinMaterial))
-        .cornerRadius(35)
-        .overlay(RoundedRectangle(cornerRadius: 35).stroke(Color.white, lineWidth: 1.5))
+        .background(
+            HStack(spacing: 0) {
+                Color(hex: "2DD4BF")
+                    .frame(width: 4)
+                Color.white.opacity(0.8)
+            }
+        )
+        .cornerRadius(20)
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.black.opacity(0.05), lineWidth: 1))
         .padding(.horizontal, 20)
     }
 
@@ -235,7 +272,7 @@ struct ClinicSetupView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 60)
                         .background(Color.dentalDarkBlue)
-                        .cornerRadius(20)
+                        .cornerRadius(18)
                 } else {
                     Text("Finalize Registration")
                         .font(.system(size: 18, weight: .bold))
@@ -243,8 +280,8 @@ struct ClinicSetupView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 60)
                         .background(LinearGradient(colors: [.teal, .dentalDarkBlue], startPoint: .leading, endPoint: .trailing))
-                        .cornerRadius(20)
-                        .shadow(color: .teal.opacity(0.3), radius: 15, y: 10)
+                        .cornerRadius(18)
+                        .shadow(color: .teal.opacity(0.4), radius: 20, y: 10)
                 }
             }
             .disabled(isSaving || clinicName.isEmpty || latitude == 0)

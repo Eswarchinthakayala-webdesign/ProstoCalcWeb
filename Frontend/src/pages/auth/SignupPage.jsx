@@ -1,337 +1,323 @@
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState } from 'react'
+import { motion } from 'framer-motion'
 import { Link, useNavigate } from 'react-router-dom'
-import { Hexagon, Building2, LockKeyhole, ArrowRight, CheckCircle2, UserSquare2, Fingerprint, Mail, Star, CheckSquare, Sparkles, ShieldCheck, Cpu, Eye, EyeOff } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Building2, LockKeyhole, ArrowRight, UserSquare2,
+  Fingerprint, Mail, Sparkles, ShieldCheck, Cpu,
+  Eye, EyeOff, ChevronLeft, CheckCircle2, Circle
+} from 'lucide-react'
 import { toast } from 'sonner'
-import TechBackground from '@/components/TechBackground'
 import { signupDentist } from '@/services/api'
+import { Phone } from 'lucide-react'
 import Logo from '@/components/Logo'
+import { cn } from '@/lib/utils'
 
-// --- Premium UI Components ---
-
-const GlassCard = ({ children, className = '' }) => (
-  <div className={`relative bg-white/40 backdrop-blur-2xl border border-white/40 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.1)] rounded-[2.5rem] overflow-hidden ${className}`}>
-    <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-transparent to-blue-50/10 pointer-events-none" />
-    <div className="relative z-10">{children}</div>
-  </div>
+/* ─── Feature row (left panel) ──────────────────────────────────────────────── */
+const Feature = ({ icon: Icon, title, desc, delay }) => (
+  <motion.div
+    initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }}
+    transition={{ duration: 0.6, delay }}
+    className="flex items-start gap-4"
+  >
+    <div className="w-10 h-10 rounded-xl bg-teal-500/15 border border-teal-400/20 flex items-center justify-center shrink-0">
+      <Icon className="w-4.5 h-4.5 text-teal-300" />
+    </div>
+    <div>
+      <p className="text-[14px] font-bold text-white leading-tight">{title}</p>
+      <p className="text-[12px] text-teal-100/55 font-medium leading-relaxed mt-0.5">{desc}</p>
+    </div>
+  </motion.div>
 )
 
-const PremiumInput = ({ icon: Icon, placeholder, type = "text", value, onChange, ...props }) => {
-  const [showPassword, setShowPassword] = useState(false)
-  const isPassword = type === "password"
-
+/* ─── Input field ────────────────────────────────────────────────────────────── */
+const Field = ({ icon: Icon, placeholder, type = 'text', value, onChange }) => {
+  const [show, setShow] = useState(false)
+  const isPwd = type === 'password'
   return (
-    <div className="relative group">
-      <div className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-all duration-300">
-        <Icon className="w-5 h-5 group-focus-within:scale-110" />
-      </div>
-      <Input
-        type={isPassword ? (showPassword ? "text" : "password") : type}
+    <div className="relative group/field">
+      <Icon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within/field:text-teal-600 transition-colors pointer-events-none" />
+      <input
+        type={isPwd ? (show ? 'text' : 'password') : type}
         placeholder={placeholder}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="pl-14 pr-12 h-16 bg-white/30 border-slate-200/50 focus:bg-white/80 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/5 rounded-2xl shadow-sm transition-all duration-300 placeholder:text-slate-400 font-medium text-slate-700 text-lg"
-        {...props}
+        onChange={e => onChange(e.target.value)}
+        required
+        className={cn(
+          'w-full h-11 rounded-xl text-[13px] font-medium text-slate-700',
+          'bg-slate-50 border border-slate-200',
+          'placeholder:text-slate-400',
+          'focus:outline-none focus:border-teal-400 focus:bg-white focus:ring-2 focus:ring-teal-500/10',
+          'transition-all duration-150',
+          isPwd ? 'pl-11 pr-11' : 'pl-11 pr-4'
+        )}
       />
-      {isPassword && (
+      {isPwd && (
         <button
-          type="button"
-          onClick={() => setShowPassword(!showPassword)}
-          className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition-colors focus:outline-none"
+          type="button" onClick={() => setShow(v => !v)}
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-teal-600 transition-colors focus:outline-none"
         >
-          {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+          {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
       )}
     </div>
   )
 }
 
-const PasswordRequirement = ({ met, text }) => (
-  <div className={`flex items-center gap-3 text-xs font-bold transition-all ${met ? 'text-blue-600' : 'text-slate-400'}`}>
-    <div className={`w-2 h-2 rounded-full transition-all duration-500 ${met ? 'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)] scale-110' : 'bg-slate-200'}`} />
+/* ─── Password requirement row ───────────────────────────────────────────────── */
+const PwdReq = ({ met, text }) => (
+  <div className={cn('flex items-center gap-2 text-[11px] font-semibold transition-colors', met ? 'text-teal-600' : 'text-slate-400')}>
+    {met
+      ? <CheckCircle2 className="w-3.5 h-3.5 text-teal-500 shrink-0" />
+      : <Circle       className="w-3.5 h-3.5 shrink-0" />
+    }
     {text}
   </div>
 )
 
-const VisualFeature = ({ icon: Icon, title, description, delay }) => (
-  <motion.div 
-    initial={{ opacity: 0, x: -20 }}
-    animate={{ opacity: 1, x: 0 }}
-    transition={{ duration: 0.8, delay }}
-    className="flex items-start gap-4 p-4 rounded-3xl hover:bg-white/5 transition-colors cursor-default group"
-  >
-    <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
-      <Icon className="w-6 h-6" />
-    </div>
-    <div className="space-y-1">
-      <h4 className="text-white font-bold text-lg">{title}</h4>
-      <p className="text-blue-100/60 text-sm leading-relaxed">{description}</p>
-    </div>
-  </motion.div>
-)
-
+/* ══════════════════════════════════════════════════════════════════════════════
+   MAIN
+══════════════════════════════════════════════════════════════════════════════ */
 const SignupPage = () => {
-    const navigate = useNavigate()
-    const [formData, setFormData] = useState({
-        fullName: '',
-        clinicName: '',
-        licenseNumber: '',
-        email: '',
-        password: '',
-    })
-    const [certified, setCertified] = useState(false)
-    const [isLoading, setIsLoading] = useState(false)
+  const navigate = useNavigate()
+  const [formData, setFormData] = useState({
+    fullName: '', clinicName: '', licenseNumber: '', phone: '', email: '', password: ''
+  })
+  const [certified,  setCertified]  = useState(false)
+  const [isLoading,  setIsLoading]  = useState(false)
 
-    // Password Validation
-    const hasMinLength = formData.password.length >= 6
-    const hasUppercase = /[A-Z]/.test(formData.password)
-    const hasNumber = /[0-9]/.test(formData.password)
-    const hasSpecialChar = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(formData.password)
-    const isPasswordValid = hasMinLength && hasUppercase && hasNumber && hasSpecialChar
+  // Strict Validations
+  const nameValid    = formData.fullName.trim().length > 2 && !/[0-9]/.test(formData.fullName);
+  const licenseValid = /^\d{10}$/.test(formData.licenseNumber);
+  const emailValid   = formData.email.toLowerCase().endsWith('@gmail.com');
+  const phoneValid   = /^[6-9]\d{9}$/.test(formData.phone);
+  
+  const pwd         = formData.password
+  const hasLength   = pwd.length >= 6
+  const hasUpper    = /[A-Z]/.test(pwd)
+  const hasNumber   = /[0-9]/.test(pwd)
+  const hasSpecial  = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(pwd)
+  const pwdValid    = hasLength && hasUpper && hasNumber && hasSpecial
 
-    const handleSignup = async (e) => {
-        e.preventDefault()
-        if (!isPasswordValid || !certified) return
+  const formReady = nameValid && licenseValid && emailValid && phoneValid && pwdValid && certified;
 
-        setIsLoading(true)
+  const set = (field, val) => setFormData(p => ({ ...p, [field]: val }))
 
-        try {
-            const response = await signupDentist({
-                full_name: formData.fullName,
-                clinic_name: formData.clinicName,
-                license_number: formData.licenseNumber,
-                email: formData.email,
-                password: formData.password
-            })
-
-            if (response.status === 'success') {
-                toast.success("Enrollment Submitted", {
-                    description: "Your clinical credentials are being verified.",
-                })
-                navigate('/login/clinician')
-            } else {
-                toast.error("Enrollment Failed", {
-                    description: response.message || "Unable to register credentials.",
-                })
-            }
-        } catch (error) {
-            toast.error("System Error", {
-                description: "Failed to reach the high-fidelity gateway.",
-            })
-        } finally {
-            setIsLoading(false)
-        }
+  const handleSignup = async e => {
+    e.preventDefault()
+    if (!formReady) return
+    setIsLoading(true)
+    try {
+      const res = await signupDentist({
+        full_name:      formData.fullName,
+        clinic_name:    formData.clinicName,
+        license_number: formData.licenseNumber,
+        phone:          formData.phone,
+        email:          formData.email,
+        password:       formData.password,
+      })
+      if (res.status === 'success') {
+        toast.success('Application submitted. Your credentials are being verified.')
+        navigate('/login/clinician')
+      } else {
+        toast.error(res.message || 'Registration failed. Please try again.')
+      }
+    } catch {
+      toast.error('Unable to connect. Please check your internet and try again.')
+    } finally {
+      setIsLoading(false)
     }
-
-    const handleChange = (field, value) => {
-        setFormData(prev => ({ ...prev, [field]: value }))
-    }
+  }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col md:flex-row overflow-hidden font-sans selection:bg-blue-100 selection:text-blue-900">
-      <TechBackground />
+    <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row overflow-hidden font-sans selection:bg-teal-100">
 
-      {/* --- Left Column: Visual/Branding (Desktop Only) --- */}
-      <div className="hidden lg:flex w-[40%] bg-[#0D2659] relative overflow-hidden flex-col justify-between p-16">
-        <div className="absolute inset-0 z-0">
-          <div className="absolute top-[-10%] right-[-10%] w-[500px] h-[500px] bg-blue-500/20 rounded-full blur-[120px]" />
-          <div className="absolute bottom-[-10%] left-[-10%] w-[400px] h-[400px] bg-cyan-500/10 rounded-full blur-[100px]" />
-          <div className="absolute inset-0 opacity-10" 
-               style={{ backgroundImage: 'radial-gradient(#40A6F2 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
-        </div>
+      {/* ══ LEFT — branding panel ══════════════════════════════════════════ */}
+      <div className="hidden lg:flex lg:w-[42%] bg-[#0D3540] relative overflow-hidden flex-col justify-between p-12 xl:p-16">
 
-        <div className="relative z-10 space-y-8">
-          <Link to="/" className="inline-flex items-center gap-3">
-             <Logo theme="dark" variant="dentist" />
-          </Link>
+        {/* Dot grid */}
+        <div className="absolute inset-0 opacity-[0.07]"
+          style={{ backgroundImage: 'radial-gradient(#2dd4bf 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
+        {/* Glow blobs */}
+        <div className="absolute top-[-80px] right-[-80px] w-80 h-80 bg-teal-500/20 rounded-full blur-[100px]" />
+        <div className="absolute bottom-[-80px] left-[-80px] w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px]" />
 
-          <div className="space-y-4 pt-10">
-            <motion.h1 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8 }}
-              className="text-5xl font-black text-white leading-tight tracking-tight"
-            >
-              Automate Your <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">Clinical Workflow.</span>
-            </motion.h1>
-            <motion.p 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.2 }}
-              className="text-lg text-blue-100/70 max-w-md font-medium leading-relaxed"
-            >
-              The standard for prosthodontic calculation, clinical logic, and revenue optimization.
-            </motion.p>
-          </div>
+        <div className="relative z-10 space-y-10">
+          {/* Logo */}
+          <Link to="/"><Logo theme="dark" variant="dentist" /></Link>
 
-          <div className="space-y-2 pt-8">
-            <VisualFeature 
-              icon={Sparkles} 
-              title="Pricing Automation" 
-              description="Eliminate manual errors with algorithmic cost estimation." 
-              delay={0.4}
-            />
-            <VisualFeature 
-              icon={ShieldCheck} 
-              title="Protocol Compliance" 
-              description="Enterprise-grade security for sensitive clinical patient data." 
-              delay={0.5}
-            />
-            <VisualFeature 
-              icon={Cpu} 
-              title="Clinical Logic" 
-              description="Standardized decision trees for consistent treatment planning." 
-              delay={0.6}
-            />
+          {/* Headline */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7 }}
+            className="space-y-3 pt-8"
+          >
+            <h1 className="text-4xl xl:text-5xl font-extrabold text-white leading-tight tracking-tight">
+              Better dental care <br />
+              <span className="text-teal-400">starts here.</span>
+            </h1>
+            <p className="text-[14px] text-teal-100/60 font-medium leading-relaxed max-w-sm">
+              Create your clinician account and access smart treatment planning, automated cost calculations, and patient management tools.
+            </p>
+          </motion.div>
+
+          {/* Features */}
+          <div className="space-y-5 pt-4">
+            <Feature icon={Sparkles}   title="Automated pricing"        desc="Accurate treatment quotes — no manual calculations needed."         delay={0.35} />
+            <Feature icon={ShieldCheck} title="Secure & compliant"      desc="Your patient data is encrypted and stored safely at all times."       delay={0.45} />
+            <Feature icon={Cpu}         title="Consistent protocols"    desc="Standardised decision support for reliable, reproducible planning."   delay={0.55} />
           </div>
         </div>
 
-
+        {/* Bottom pill */}
+        <div className="relative z-10 flex items-center gap-2 pt-8">
+          <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
+          <span className="text-[11px] font-bold text-teal-300/60 uppercase tracking-wider">Systems operational</span>
+        </div>
       </div>
 
-      {/* --- Right Column: Form Section --- */}
-      <div className="flex-1 relative flex items-center justify-center p-6 lg:p-12 overflow-y-auto">
-        <motion.div 
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6 }}
-          className="w-full max-w-lg relative z-10 py-12"
+      {/* ══ RIGHT — form panel ════════════════════════════════════════════ */}
+      <div className="flex-1 flex items-start lg:items-center justify-center p-6 sm:p-10 lg:p-12 relative overflow-y-auto">
+
+        {/* Dot grid */}
+        <div className="absolute inset-0 pointer-events-none opacity-30"
+          style={{ backgroundImage: 'radial-gradient(#e2e8f0 1.5px, transparent 1.5px)', backgroundSize: '24px 24px' }} />
+
+        <motion.div
+          initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="w-full max-w-md relative z-10 py-8 lg:py-0"
         >
-          {/* Back Navigation */}
-          <div className="absolute top-0 left-0">
-             <Link to="/login/clinician" className="flex items-center gap-2 text-slate-500 hover:text-blue-600 font-bold text-sm transition-all group">
-                <div className="w-8 h-8 rounded-full bg-white border border-slate-100 flex items-center justify-center group-hover:bg-blue-50 group-hover:border-blue-100 transition-colors">
-                   <ArrowRight className="w-4 h-4 rotate-180" />
-                </div>
-                Back to Login
-             </Link>
+          {/* Back to login */}
+          <Link
+            to="/login/clinician"
+            className="inline-flex items-center gap-2 mb-6 text-[12px] font-semibold text-slate-500 hover:text-teal-600 transition-colors group"
+          >
+            <div className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center group-hover:border-teal-200 group-hover:bg-teal-50 transition-all">
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </div>
+            Back to sign in
+          </Link>
+
+          {/* Mobile logo */}
+          <div className="lg:hidden mb-7 space-y-1">
+            <Logo variant="dentist" />
+            <h2 className="text-[22px] font-bold text-slate-900 tracking-tight mt-4">Create your account</h2>
+            <p className="text-[13px] font-medium text-slate-500">Register your clinical credentials to get started.</p>
           </div>
 
-          <div className="lg:hidden mb-10 flex flex-col items-center text-center">
-             <div className="mb-4 flex justify-center">
-                <Logo variant="dentist" />
-             </div>
-             <h2 className="text-3xl font-black text-slate-900 tracking-tight">Practice Enrollment</h2>
-             <p className="text-slate-500 font-medium tracking-tight">Register clinical credentials.</p>
-          </div>
+          {/* Form card */}
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 relative">
+            <div className="absolute top-0 left-0 right-0 h-[3px] bg-teal-500" />
 
-          <GlassCard className="p-10 md:p-12">
-            <form onSubmit={handleSignup} className="space-y-8">
-              
-              <div className="hidden lg:block space-y-2">
-                <h3 className="text-3xl font-black text-slate-900 tracking-tight leading-tight">Practice Enrollment</h3>
-                <p className="text-slate-500 font-medium">Register your clinical credentials to begin.</p>
+            <div className="px-7 py-5 border-b border-slate-100 flex items-center gap-3 bg-slate-50/40">
+              <div className="w-8 h-8 bg-teal-50 border border-teal-100 rounded-lg flex items-center justify-center">
+                <UserSquare2 className="w-4 h-4 text-teal-600" />
+              </div>
+              <div>
+                <p className="text-[14px] font-bold text-slate-900 leading-tight hidden lg:block">Create your account</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] hidden lg:block mt-0.5">Register your clinical credentials</p>
+                <p className="text-[12px] font-semibold text-slate-600 lg:hidden">Clinical registration</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSignup} className="px-7 py-6 space-y-4">
+
+              {/* Fields */}
+              <div className="space-y-1">
+                <Field icon={UserSquare2} placeholder="Full name" value={formData.fullName} onChange={v => set('fullName', v)} />
+                {formData.fullName && !nameValid && <p className="text-[10px] text-red-500 font-semibold px-1">Names cannot contain numbers.</p>}
+              </div>
+              <Field icon={Building2}  placeholder="Clinic name" value={formData.clinicName} onChange={v => set('clinicName', v)} />
+              <div className="space-y-1">
+                <Field icon={Fingerprint} placeholder="Medical license number" value={formData.licenseNumber} onChange={v => set('licenseNumber', v.toUpperCase())} />
+                {formData.licenseNumber && !licenseValid && <p className="text-[10px] text-red-500 font-semibold px-1">Must be exactly 10 digits.</p>}
+              </div>
+              <div className="space-y-1">
+                <Field icon={Mail} placeholder="Gmail address (@gmail.com only)" value={formData.email} onChange={v => set('email', v)} type="email" />
+                {formData.email && !emailValid && <p className="text-[10px] text-red-500 font-semibold px-1">Only @gmail.com addresses are allowed.</p>}
+              </div>
+              <div className="space-y-1">
+                <Field icon={Phone} placeholder="Phone number (starts 6-9)" value={formData.phone} onChange={v => set('phone', v)} type="tel" />
+                {formData.phone && !phoneValid && <p className="text-[10px] text-red-500 font-semibold px-1">10 digits, starting with 6, 7, 8, or 9.</p>}
               </div>
 
-              {/* Form Fields */}
-              <div className="space-y-4">
-                <PremiumInput 
-                  icon={UserSquare2} 
-                  placeholder="Clinical Practitioner Full Name" 
-                  value={formData.fullName}
-                  onChange={(v) => handleChange('fullName', v)}
-                  required
-                />
-                <PremiumInput 
-                  icon={Building2} 
-                  placeholder="Clinic / Institutional Entity" 
-                  value={formData.clinicName}
-                  onChange={(v) => handleChange('clinicName', v)}
-                  required
-                />
-                <PremiumInput 
-                  icon={Fingerprint} 
-                  placeholder="Medical License Identifier" 
-                  value={formData.licenseNumber}
-                  onChange={(v) => handleChange('licenseNumber', v.toUpperCase())}
-                  required
-                />
-                <PremiumInput 
-                  icon={Mail} 
-                  placeholder="Practice Email Address" 
-                  type="email"
-                  value={formData.email}
-                  onChange={(v) => handleChange('email', v)}
-                  required
-                />
-                <div className="space-y-4">
-                    <PremiumInput 
-                        icon={LockKeyhole} 
-                        placeholder="Create Security Key" 
-                        type="password"
-                        value={formData.password}
-                        onChange={(v) => handleChange('password', v)}
-                        required
-                    />
-                    
-                    {/* Password Requirements */}
-                    <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <PasswordRequirement met={hasMinLength} text="6+ Characters" />
-                        <PasswordRequirement met={hasUppercase} text="Uppercase Letter" />
-                        <PasswordRequirement met={hasNumber} text="One Digit" />
-                        <PasswordRequirement met={hasSpecialChar} text="Special Char" />
-                    </div>
-                </div>
+              {/* Password + requirements */}
+              <div className="space-y-3">
+                <Field icon={LockKeyhole} placeholder="Create a password" value={formData.password} onChange={v => set('password', v)} type="password" />
+
+                {formData.password.length > 0 && (
+                  <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 grid grid-cols-2 gap-2">
+                    <PwdReq met={hasLength}  text="6+ characters" />
+                    <PwdReq met={hasUpper}   text="Uppercase letter" />
+                    <PwdReq met={hasNumber}  text="At least one number" />
+                    <PwdReq met={hasSpecial} text="Special character" />
+                  </div>
+                )}
               </div>
 
-              {/* Certification */}
-              <div 
-                className={`flex gap-4 items-start p-5 rounded-2xl border transition-all cursor-pointer select-none ${certified ? 'bg-blue-50 border-blue-200 shadow-sm' : 'bg-slate-50 border-slate-100 hover:border-slate-200'}`}
-                onClick={() => setCertified(!certified)}
+              {/* Certification checkbox */}
+              <div
+                onClick={() => setCertified(v => !v)}
+                className={cn(
+                  'flex items-start gap-3 p-4 rounded-xl border cursor-pointer select-none transition-all duration-150',
+                  certified ? 'bg-teal-50/50 border-teal-100' : 'bg-slate-50 border-slate-100 hover:border-slate-200'
+                )}
               >
-                <div className={`mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all ${certified ? 'bg-blue-600 border-blue-600 rotate-0' : 'bg-white border-slate-300 rotate-45'}`}>
-                    {certified && <CheckSquare className="w-4 h-4 text-white" />}
+                <div className={cn(
+                  'mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-all duration-150',
+                  certified ? 'bg-teal-500 border-teal-500' : 'bg-white border-slate-300'
+                )}>
+                  {certified && <CheckCircle2 className="w-3 h-3 text-white" />}
                 </div>
-                <p className="text-xs font-bold text-slate-600 leading-relaxed uppercase tracking-tight">
-                    I certify that I hold a valid clinical license and agree to the <span className="text-blue-600 underline group-hover:text-blue-700">Provider Protocols.</span>
+                <p className="text-[12px] font-medium text-slate-600 leading-relaxed">
+                  I confirm that I hold a valid clinical licence and agree to the{' '}
+                  <span className="text-teal-600 font-semibold">Terms of Service</span>.
                 </p>
               </div>
 
-              {/* Action Section */}
-              <div className="space-y-6 pt-4">
-                  <Button 
-                    type="submit" 
-                    disabled={isLoading || !isPasswordValid || !certified}
-                    className="w-full h-16 bg-[#0D2659] hover:bg-[#0D2659]/90 disabled:opacity-50 text-white font-black text-xl rounded-2xl shadow-[0_20px_40px_-12px_rgba(13,38,89,0.3)] transition-all hover:scale-[1.02] active:scale-[0.98] group relative overflow-hidden"
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite] pointer-events-none" />
-                    {isLoading ? (
-                        <span className="flex items-center gap-3">
-                            <span className="w-6 h-6 border-3 border-white/20 border-t-white rounded-full animate-spin" />
-                            Processing...
-                        </span>
-                    ) : (
-                        <span className="flex items-center justify-center gap-2 text-lg">
-                            Finalize Enrollment <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                        </span>
-                    )}
-                  </Button>
+              {/* Submit */}
+              <button
+                type="submit"
+                disabled={isLoading || !formReady}
+                className={cn(
+                  'w-full h-11 rounded-xl text-[13px] font-bold text-white',
+                  'bg-[#0D3540] hover:bg-[#0D3540]/90',
+                  'shadow-sm',
+                  'disabled:opacity-40 disabled:pointer-events-none',
+                  'transition-all duration-150',
+                  'flex items-center justify-center gap-2'
+                )}
+              >
+                {isLoading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Creating account…
+                  </>
+                ) : (
+                  <>
+                    Create account
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
 
-                  <div className="text-center">
-                    <p className="text-sm font-bold text-slate-400">
-                        Already enrolled in the network?{' '}
-                        <Link to="/login/clinician" className="text-blue-600 hover:underline decoration-2 underline-offset-2">
-                            Secure Login
-                        </Link>
-                    </p>
-                  </div>
-              </div>
+              {/* Sign in link */}
+              <p className="text-center text-[12px] font-medium text-slate-400">
+                Already have an account?{' '}
+                <Link to="/login/clinician" className="text-teal-600 font-semibold hover:text-teal-700 transition-colors">
+                  Sign in
+                </Link>
+              </p>
             </form>
-          </GlassCard>
+          </div>
+
+          {/* Footer note */}
+          <p className="text-center text-[11px] font-medium text-slate-400 mt-5 flex items-center justify-center gap-1.5">
+            <ShieldCheck className="w-3 h-3" />
+            Your data is encrypted and never shared.
+          </p>
         </motion.div>
       </div>
-
-        {/* Global Shimmer Animation */}
-        <style dangerouslySetInnerHTML={{ __html: `
-            @keyframes shimmer {
-                0% { transform: translateX(-100%); }
-                100% { transform: translateX(100%); }
-            }
-        ` }} />
     </div>
   )
 }

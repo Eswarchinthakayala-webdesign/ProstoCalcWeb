@@ -15,6 +15,8 @@ import { useAuth } from '@/context/AuthContext'
 import { useAIChat } from '@/hooks/useAIChat'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { UserProfileMenu } from '@/components/UserProfileMenu'
+import NotificationBell from '@/components/NotificationBell'
+import { useTheme } from '@/context/ThemeContext'
 import {
   Sheet,
   SheetContent,
@@ -41,19 +43,23 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
+import PatientSidebar, { PatientSidebarTrigger } from '@/components/PatientSidebar'
+import { useSidebar } from '@/context/SidebarContext'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+
 // ─── Markdown Renderer ───────────────────────────────
 const MarkdownContent = ({ content }) => (
   <div className="prose-chat prose-sm md:prose-base">
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       components={{
-        p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed text-slate-600">{children}</p>,
-        strong: ({ children }) => <b className="font-bold text-blue-700 bg-blue-50/50 px-1 rounded">{children}</b>,
+        p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed text-slate-600 dark:text-zinc-400">{children}</p>,
+        strong: ({ children }) => <b className="font-bold text-blue-700 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-900/20 px-1 rounded">{children}</b>,
         ul: ({ children }) => <ul className="list-disc ml-5 mb-2 space-y-1">{children}</ul>,
         ol: ({ children }) => <ol className="list-decimal ml-5 mb-2 space-y-1">{children}</ol>,
-        li: ({ children }) => <li className="text-[13px] md:text-sm text-slate-600">{children}</li>,
-        code: ({ children }) => <code className="bg-slate-100/80 text-blue-600 px-1.5 py-0.5 rounded text-xs font-mono">{children}</code>,
-        h1: ({ children }) => <h3 className="text-sm md:text-base font-bold text-slate-900 mb-2 border-l-2 border-blue-500 pl-2">{children}</h3>,
+        li: ({ children }) => <li className="text-[13px] md:text-sm text-slate-600 dark:text-zinc-400">{children}</li>,
+        code: ({ children }) => <code className="bg-slate-100/80 dark:bg-zinc-800 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded text-xs font-mono">{children}</code>,
+        h1: ({ children }) => <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-zinc-100 mb-2 border-l-2 border-blue-500 pl-2">{children}</h3>,
       }}
     >
       {content}
@@ -72,24 +78,24 @@ const MessageBubble = ({ text, isBot, time }) => (
     <div className={`flex flex-col gap-1.5 max-w-[85%] md:max-w-[75%]`}>
       <div className={`flex items-center gap-2 px-1 ${isBot ? 'flex-row' : 'flex-row-reverse'}`}>
         <div className={`w-6 h-6 rounded-lg flex items-center justify-center shadow-sm ${
-          isBot ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-500'
+          isBot ? 'bg-blue-600 text-white shadow-blue-500/20' : 'bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400'
         }`}>
           {isBot ? <Sparkles className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
         </div>
-        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+        <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-600 uppercase tracking-widest">
           {isBot ? 'Prosto AI' : 'Patient Query'}
         </span>
       </div>
 
-      <div className={`relative px-5 py-4 rounded-3xl ${
+      <div className={`relative px-5 py-4 rounded-2xl ${
         isBot 
-          ? 'bg-white text-slate-700 rounded-tl-md border border-slate-100 shadow-xl shadow-slate-200/20' 
-          : 'bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-tr-md shadow-lg shadow-blue-600/20'
+          ? 'bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-200 rounded-tl-sm border border-slate-100 dark:border-zinc-900 shadow-xl shadow-slate-200/20 dark:shadow-black/40' 
+          : 'bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-tr-sm shadow-lg shadow-blue-600/25'
       }`}>
-        {isBot ? <MarkdownContent content={text} /> : <div className="text-sm md:text-base whitespace-pre-wrap font-medium">{text}</div>}
+        {isBot ? <MarkdownContent content={text} /> : <div className="text-sm md:text-base whitespace-pre-wrap font-bold">{text}</div>}
         
         <div className={`absolute bottom-[-18px] ${isBot ? 'left-1' : 'right-1'}`}>
-           <span className="text-[9px] font-black text-slate-300 uppercase tracking-tighter">{time}</span>
+           <span className="text-[9px] font-black text-slate-300 dark:text-zinc-700 uppercase tracking-tighter">{time}</span>
         </div>
       </div>
     </div>
@@ -100,9 +106,9 @@ const MessageBubble = ({ text, isBot, time }) => (
 const QuickActionChip = ({ label, icon: Icon, onClick }) => (
   <button
     onClick={onClick}
-    className="flex items-center gap-2.5 px-4 py-2 bg-white/70 backdrop-blur-sm border border-slate-200 rounded-xl text-[11px] font-bold text-slate-600 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all hover:shadow-lg hover:shadow-blue-500/20  cursor-pointer shrink-0 group"
+    className="flex items-center gap-2.5 px-4 py-2 bg-white/70 dark:bg-zinc-950/70 backdrop-blur-sm border border-slate-200 dark:border-zinc-800 rounded-xl text-[11px] font-bold text-slate-600 dark:text-zinc-400 hover:bg-blue-600 dark:hover:bg-blue-600 hover:text-white dark:hover:text-white hover:border-blue-600 transition-all hover:shadow-lg hover:shadow-blue-500/20  cursor-pointer shrink-0 group"
   >
-    <Icon className="w-4 h-4 text-blue-500 group-hover:text-white transition-colors" />
+    <Icon className="w-4 h-4 text-blue-500 dark:text-blue-400 group-hover:text-white transition-colors" />
     {label}
   </button>
 )
@@ -133,12 +139,12 @@ const SessionItem = ({ session, isActive, onSelect, onDelete, onRename }) => {
       onClick={onSelect}
       className={`group flex items-center gap-3 px-4 py-4 cursor-pointer transition-all border-l-4 ${
         isActive 
-          ? 'bg-blue-50/50 border-l-blue-600' 
-          : 'bg-transparent border-l-transparent hover:bg-slate-50'
+          ? 'bg-blue-50/50 dark:bg-blue-900/10 border-l-blue-600' 
+          : 'bg-transparent border-l-transparent hover:bg-slate-50 dark:hover:bg-zinc-900/40'
       }`}
     >
       <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm transition-all ${
-        isActive ? 'bg-blue-600 text-white rotate-6' : 'bg-white border border-slate-100 text-slate-400'
+        isActive ? 'bg-blue-600 text-white rotate-6' : 'bg-white dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 text-slate-400 dark:text-zinc-600'
       }`}>
         <MessageSquare className="w-4.5 h-4.5" />
       </div>
@@ -151,17 +157,17 @@ const SessionItem = ({ session, isActive, onSelect, onDelete, onRename }) => {
             onBlur={handleRename}
             onKeyDown={handleKeyDown}
             onClick={(e) => e.stopPropagation()}
-            className="w-full text-xs font-bold text-blue-600 bg-white border-2 border-blue-100 rounded-lg px-2 py-1 -ml-1 focus:outline-none"
+            className="w-full text-xs font-bold text-blue-600 bg-white dark:bg-zinc-950 border-2 border-blue-100 dark:border-blue-900/50 rounded-lg px-2 py-1 -ml-1 focus:outline-none"
           />
         ) : (
           <h4 
             onClick={(e) => { if (isActive) { e.stopPropagation(); setIsEditing(true); } }}
-            className={`text-[13px] font-black truncate leading-tight ${isActive ? 'text-blue-900 cursor-text' : 'text-slate-700'}`}
+            className={`text-[13px] font-black truncate leading-tight ${isActive ? 'text-blue-900 dark:text-blue-400 cursor-text' : 'text-slate-700 dark:text-zinc-300'}`}
           >
             {session.title || 'Untitled Protocol'}
           </h4>
         )}
-        <p className="text-[10px] text-slate-400 truncate mt-1 font-medium">
+        <p className="text-[10px] text-slate-400 dark:text-zinc-500 truncate mt-1 font-medium">
           {session.last_message ? session.last_message : 'Awaiting clinical input...'}
         </p>
       </div>
@@ -187,13 +193,13 @@ const SidebarContent = ({
   user, 
   hasContext 
 }) => (
-  <div className="flex flex-col h-full bg-white relative">
-    <div className="absolute inset-0 bg-[radial-gradient(#f1f5f9_1px,transparent_1px)] [background-size:20px_20px] opacity-100 pointer-events-none" />
+  <div className="flex flex-col h-full bg-white dark:bg-black relative">
+    <div className="absolute inset-0 bg-[radial-gradient(#f1f5f9_1px,transparent_1px)] dark:bg-[radial-gradient(#18181b_1px,transparent_1px)] [background-size:20px_20px] opacity-100 pointer-events-none" />
     
     {/* Sidebar Header */}
-    <div className="p-4 border-b border-slate-100">
+    <div className="p-4 border-b border-slate-100 dark:border-zinc-800 relative z-10">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-bold text-slate-800 tracking-tight">Conversations</h2>
+        <h2 className="text-sm font-bold text-slate-800 dark:text-zinc-200 tracking-tight">Conversations</h2>
         <button
           onClick={createNewSession}
           className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-[10px] font-semibold hover:bg-blue-700 transition-colors shadow-sm"
@@ -202,18 +208,18 @@ const SidebarContent = ({
         </button>
       </div>
       <div className="relative">
-         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-zinc-600" />
          <input 
            placeholder="Search history..."
            value={searchQuery}
            onChange={(e) => setSearchQuery(e.target.value)}
-           className="w-full h-9 pl-9 pr-4 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-medium focus:outline-none focus:ring-1 focus:ring-blue-500/20"
+           className="w-full h-9 pl-9 pr-4 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-[11px] font-medium focus:outline-none focus:ring-1 focus:ring-blue-500/20 dark:text-zinc-100"
          />
       </div>
     </div>
 
     {/* Session List */}
-    <div className="flex-1 overflow-y-auto custom-scrollbar bg-white pr-0.5">
+    <div className="flex-1 overflow-y-auto custom-scrollbar bg-white dark:bg-black pr-0.5 relative z-10">
       {sessions.length >= 15 && (
         <div className="p-4 bg-red-50 border-b border-red-100">
           <div className="flex flex-col gap-3">
@@ -278,25 +284,25 @@ const SidebarContent = ({
     </div>
 
     {/* Sidebar Footer */}
-    <div className="p-4 border-t border-slate-50 bg-[#FBFDFF]">
+    <div className="p-4 border-t border-slate-50 dark:border-zinc-900 bg-[#FBFDFF] dark:bg-black/50 relative z-10">
       <UserProfileMenu>
-        <div className="flex items-center gap-3 p-2.5 bg-white rounded-xl border border-slate-100 shadow-sm hover:border-blue-200 hover:shadow-md hover:shadow-blue-500/5 transition-all cursor-pointer group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 flex items-center justify-center border border-white shadow-inner group-hover:from-blue-100 transition-all">
-            <User className="w-5 h-5 text-blue-400 group-hover:text-blue-600 transition-colors" />
+        <div className="flex items-center gap-3 p-2.5 bg-white dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800 shadow-sm hover:border-blue-200 dark:hover:border-blue-800 hover:shadow-md hover:shadow-blue-500/5 transition-all cursor-pointer group">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-zinc-900 dark:to-zinc-800 flex items-center justify-center border border-white dark:border-zinc-700 shadow-inner group-hover:from-blue-100 dark:group-hover:from-zinc-800 transition-all">
+            <User className="w-5 h-5 text-blue-400 dark:text-blue-500 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
           </div>
           <div className="flex-1 min-w-0 text-left">
-            <p className="text-[14px] font-bold text-slate-800 truncate tracking-tight">
+            <p className="text-[14px] font-bold text-slate-800 dark:text-zinc-100 truncate tracking-tight">
               {user?.full_name || user?.name || 'Patient Profile'}
             </p>
             <div className="flex items-center gap-1.5 mt-0.5">
-               <div className={`w-1.5 h-1.5 rounded-full ${hasContext ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-slate-300'}`} />
-               <p className="text-[11px] font-medium text-slate-400 tracking-tight">
+               <div className={`w-1.5 h-1.5 rounded-full ${hasContext ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-slate-300 dark:bg-zinc-700'}`} />
+               <p className="text-[11px] font-medium text-slate-400 dark:text-zinc-500 tracking-tight">
                  {hasContext ? 'Dossier engaged' : 'Standard logic'}
                </p>
             </div>
           </div>
-          <div className="p-2 group-hover:bg-slate-50 rounded-lg transition-colors">
-            <Settings2 className="w-4 h-4 text-slate-300 group-hover:text-blue-500 transition-colors" />
+          <div className="p-2 group-hover:bg-slate-50 dark:group-hover:bg-zinc-900 rounded-lg transition-colors">
+            <Settings2 className="w-4 h-4 text-slate-300 dark:text-zinc-600 group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors" />
           </div>
         </div>
       </UserProfileMenu>
@@ -310,6 +316,9 @@ const AIChat = () => {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { sessionId } = useParams()
+  const { isCollapsed } = useSidebar()
+  const isDesktop = useMediaQuery('(min-width: 1280px)')
+  const { theme } = useTheme()
   
   const {
     messages, sessions, activeSessionId, isTyping, isLoading,
@@ -410,143 +419,158 @@ const AIChat = () => {
   }
 
   return (
-    <div className="h-screen bg-[#F8FAFC] flex overflow-hidden font-sans selection:bg-blue-100">
-      {/* ═══ Desktop Sidebar ═══ */}
-      {!isMobile && (
-        <AnimatePresence>
-          {sidebarOpen && (
-            <motion.aside
-              initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 320, opacity: 1 }}
-              exit={{ width: 0, opacity: 0 }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="border-r border-slate-200 flex flex-col h-full overflow-hidden shrink-0 z-30"
-            >
-              <SidebarContent 
-                sessions={sessions}
-                activeSessionId={activeSessionId}
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
-                createNewSession={handleCreateNew}
-                selectSession={handleSelectSession}
-                deleteSession={deleteSession}
-                renameSession={renameSession}
-                deleteAllSessions={deleteAllSessions}
-                user={user}
-                hasContext={hasContext}
-              />
-            </motion.aside>
-          )}
-        </AnimatePresence>
-      )}
+    <div className="h-screen bg-[#F8FAFC] dark:bg-black flex overflow-hidden font-sans selection:bg-blue-100 dark:selection:bg-blue-900/30">
+      <PatientSidebar />
 
-      {/* ═══ Main Chat ═══ */}
-      <main className="flex-1 flex flex-col h-full min-w-0 bg-[#F8FAFC] relative">
-        {/* Decorative background grid */}
-        <div className="absolute inset-0 bg-[grid_#e2e8f0_24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-100 pointer-events-none" 
-             style={{ backgroundImage: 'radial-gradient(#e2e8f0 1.5px, transparent 1.5px)', backgroundSize: '24px 24px' }} />
-
-        {/* Header */}
-        <header className="sticky top-0 z-20 flex items-center justify-between px-4 md:px-8 h-18 bg-white/80 backdrop-blur-md border-b border-slate-100 shrink-0">
-          <div className="flex items-center gap-4">
-            {isMobile ? (
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon" className="md:hidden rounded-xl bg-slate-50 border border-slate-100 shadow-sm">
-                    <Menu className="w-5 h-5 text-slate-600" />
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="left" className="p-0 w-80">
-                  <SidebarContent 
-                    sessions={sessions}
-                    activeSessionId={activeSessionId}
-                    searchQuery={searchQuery}
-                    setSearchQuery={setSearchQuery}
-                    createNewSession={handleCreateNew}
-                    selectSession={handleSelectSession}
-                    deleteSession={deleteSession}
-                    renameSession={renameSession}
-                    deleteAllSessions={deleteAllSessions}
-                    user={user}
-                    hasContext={hasContext}
-                  />
-                </SheetContent>
-              </Sheet>
-            ) : (
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="hidden md:flex rounded-xl bg-slate-50 border border-slate-100 shadow-sm hover:bg-white hover:border-blue-200 transition-all"
+      <motion.div 
+        initial={false}
+        animate={{ 
+          marginLeft: isDesktop ? (isCollapsed ? 100 : 300) : 0,
+          transition: { type: 'spring', damping: 25, stiffness: 200 }
+        }}
+        className="flex-1 flex overflow-hidden relative h-screen"
+      >
+        {/* ═══ Desktop Sidebar (Inner) ═══ */}
+        {!isMobile && (
+          <AnimatePresence>
+            {sidebarOpen && (
+              <motion.aside
+                initial={{ width: 0, opacity: 0 }}
+                animate={{ width: 320, opacity: 1 }}
+                exit={{ width: 0, opacity: 0 }}
+                transition={{ type: "spring", damping: 25, stiffness: 200 }}
+                className="border-r border-slate-200 dark:border-zinc-800 flex flex-col h-full overflow-hidden shrink-0 z-30"
               >
-                {sidebarOpen ? <PanelLeftClose className="w-5 h-5 text-slate-500" /> : <PanelLeft className="w-5 h-5 text-slate-500" />}
-              </Button>
+                <SidebarContent 
+                  sessions={sessions}
+                  activeSessionId={activeSessionId}
+                  searchQuery={searchQuery}
+                  setSearchQuery={setSearchQuery}
+                  createNewSession={handleCreateNew}
+                  selectSession={handleSelectSession}
+                  deleteSession={deleteSession}
+                  renameSession={renameSession}
+                  deleteAllSessions={deleteAllSessions}
+                  user={user}
+                  hasContext={hasContext}
+                />
+              </motion.aside>
             )}
+          </AnimatePresence>
+        )}
 
-            <div className="flex items-center gap-4">
-              <div className="relative group">
-                <div className="absolute inset-0 bg-blue-500 rounded-2xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                <div className="w-11 h-11 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center text-white relative z-10 shadow-lg shadow-blue-600/20">
-                  <BrainCircuit className="w-6 h-6" />
+        {/* ═══ Main Chat ═══ */}
+        <main className="flex-1 flex flex-col h-full min-w-0 bg-[#F8FAFC] dark:bg-black relative">
+          {/* Decorative background grid */}
+          <div className="absolute inset-0 opacity-100 pointer-events-none" 
+               style={{ backgroundImage: `radial-gradient(${theme === 'dark' ? '#18181b' : '#e2e8f0'} 1.5px, transparent 1.5px)`, backgroundSize: '24px 24px' }} />
+
+          {/* Header */}
+          <header className="z-20 bg-white/95 dark:bg-black/95 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800 shrink-0">
+            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="h-14 sm:h-16 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <PatientSidebarTrigger />
+                  
+                  <div className="w-px h-6 bg-slate-200 dark:bg-zinc-800 mx-1 hidden md:block" />
+
+                  {isMobile ? (
+                    <Sheet>
+                      <SheetTrigger asChild>
+                        <Button variant="ghost" size="icon" className="md:hidden rounded-lg bg-slate-50 border border-slate-200 shadow-sm w-9 h-9">
+                          <Menu className="w-4.5 h-4.5 text-slate-600" />
+                        </Button>
+                      </SheetTrigger>
+                      <SheetContent side="left" className="p-0 w-80 [&>button:first-of-type]:hidden border-r-0">
+                        <SidebarContent 
+                          sessions={sessions}
+                          activeSessionId={activeSessionId}
+                          searchQuery={searchQuery}
+                          setSearchQuery={setSearchQuery}
+                          createNewSession={handleCreateNew}
+                          selectSession={handleSelectSession}
+                          deleteSession={deleteSession}
+                          renameSession={renameSession}
+                          deleteAllSessions={deleteAllSessions}
+                          user={user}
+                          hasContext={hasContext}
+                        />
+                      </SheetContent>
+                    </Sheet>
+                  ) : (
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      onClick={() => setSidebarOpen(!sidebarOpen)}
+                      className="hidden md:flex rounded-lg bg-slate-50 border border-slate-200 shadow-sm hover:bg-white hover:border-blue-200 transition-all w-9 h-9"
+                    >
+                      {sidebarOpen ? <PanelLeftClose className="w-4.5 h-4.5 text-slate-500" /> : <PanelLeft className="w-4.5 h-4.5 text-slate-500" />}
+                    </Button>
+                  )}
+
+                  <div className="flex items-center gap-3">
+                    <div className="relative group hidden xs:block">
+                      <div className="w-9 h-9 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white relative z-10 shadow-lg shadow-blue-600/20">
+                        <BrainCircuit className="w-5 h-5" />
+                      </div>
+                      <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border-2 border-white rounded-full z-20" />
+                    </div>
+                    <div className="block">
+                      <h1 className="text-sm sm:text-base font-black text-slate-900 dark:text-zinc-100 tracking-tighter leading-none uppercase">Prosto AI</h1>
+                    </div>
+                  </div>
                 </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-white rounded-full z-20" />
-              </div>
-              <div className="block">
-                <h1 className="text-[14px] font-black text-slate-900 tracking-tighter leading-none uppercase">Prosto AI</h1>
-
-              </div>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-3">
-             {hasContext && (
-               <div className="hidden lg:flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-2xl border border-blue-100 shadow-sm shadow-blue-500/5">
-                 <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-                 <span className="text-[10px] font-black text-blue-600 uppercase tracking-wider">Patient Dossier Synced</span>
-               </div>
-             )}
-             <Popover>
-               <PopoverTrigger asChild>
-                 <Button variant="ghost" size="icon" className="rounded-xl hover:bg-slate-50 transition-all active:scale-95">
-                   <MoreVertical className="w-5 h-5 text-slate-400" />
-                 </Button>
-               </PopoverTrigger>
-               <PopoverContent className="w-56 p-1.5 rounded-2xl border-slate-200/60 shadow-xl shadow-slate-200/40" align="end" sideOffset={8}>
-                 <div className="p-2 pb-1">
-                   <p className="text-[9px] font-black text-slate-300 uppercase tracking-[0.2em] px-2 mb-1.5">Session Tools</p>
-                   
-                   <AlertDialog>
-                     <AlertDialogTrigger asChild>
-                       <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-red-50 text-slate-600 hover:text-red-600 transition-all group outline-none">
-                         <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-red-100 flex items-center justify-center transition-colors">
-                           <Trash2 className="w-3.5 h-3.5" />
-                         </div>
-                         <span className="text-xs font-bold">Clear Neural Cache</span>
-                       </button>
-                     </AlertDialogTrigger>
-                     <AlertDialogContent className="rounded-[2rem] p-8">
-                       <AlertDialogHeader>
-                         <AlertDialogTitle className="text-xl font-black text-slate-900 uppercase tracking-tight">Purge Session Data?</AlertDialogTitle>
-                         <AlertDialogDescription className="text-sm font-medium text-slate-500 leading-relaxed">
-                           This action will immediately terminate the current clinical context and purge all neural cache. This process is irreversible.
-                         </AlertDialogDescription>
-                       </AlertDialogHeader>
-                       <AlertDialogFooter className="mt-6 gap-3">
-                         <AlertDialogCancel className="rounded-xl border-slate-200 font-bold text-xs uppercase tracking-widest h-12">Cancel</AlertDialogCancel>
-                         <AlertDialogAction 
-                            onClick={clearHistory}
-                            className="rounded-xl bg-red-600 hover:bg-red-700 font-bold text-xs uppercase tracking-widest h-12 shadow-lg shadow-red-500/20"
-                          >
-                            Confirm Purge
-                         </AlertDialogAction>
-                       </AlertDialogFooter>
-                     </AlertDialogContent>
-                   </AlertDialog>
-                   
-                   <button 
-                     onClick={handleExport}
-                     className="w-full flex items-center cursor-pointer gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-600 hover:text-blue-600 transition-all group outline-none"
-                   >
+            
+            <div className="flex items-center gap-3">
+               {hasContext && (
+                 <div className="hidden lg:flex items-center gap-2 bg-blue-50 dark:bg-blue-900/10 px-3 py-1.5 rounded-2xl border border-blue-100 dark:border-blue-800/50 shadow-sm shadow-blue-500/5">
+                   <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                   <span className="text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider">Patient Dossier Synced</span>
+                 </div>
+               )}
+               <NotificationBell />
+               <Popover>
+                 <PopoverTrigger asChild>
+                   <Button variant="ghost" size="icon" className="rounded-xl hover:bg-slate-50 transition-all active:scale-95">
+                     <MoreVertical className="w-5 h-5 text-slate-400" />
+                   </Button>
+                 </PopoverTrigger>
+                 <PopoverContent className="w-56 p-1.5 rounded-2xl border-slate-200/60 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-xl shadow-slate-200/40 dark:shadow-black/60" align="end" sideOffset={8}>
+                   <div className="p-2 pb-1">
+                     <p className="text-[9px] font-black text-slate-300 uppercase tracking-[0.2em] px-2 mb-1.5">Session Tools</p>
+                     
+                     <AlertDialog>
+                       <AlertDialogTrigger asChild>
+                         <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-red-50 text-slate-600 hover:text-red-600 transition-all group outline-none">
+                           <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-red-100 flex items-center justify-center transition-colors">
+                             <Trash2 className="w-3.5 h-3.5" />
+                           </div>
+                           <span className="text-xs font-bold">Clear Neural Cache</span>
+                         </button>
+                       </AlertDialogTrigger>
+                       <AlertDialogContent className="rounded-[2rem] p-8">
+                         <AlertDialogHeader>
+                           <AlertDialogTitle className="text-xl font-black text-slate-900 uppercase tracking-tight">Purge Session Data?</AlertDialogTitle>
+                           <AlertDialogDescription className="text-sm font-medium text-slate-500 leading-relaxed">
+                             This action will immediately terminate the current clinical context and purge all neural cache. This process is irreversible.
+                           </AlertDialogDescription>
+                         </AlertDialogHeader>
+                         <AlertDialogFooter className="mt-6 gap-3">
+                           <AlertDialogCancel className="rounded-xl border-slate-200 font-bold text-xs uppercase tracking-widest h-12">Cancel</AlertDialogCancel>
+                           <AlertDialogAction 
+                              onClick={clearHistory}
+                              className="rounded-xl bg-red-600 hover:bg-red-700 font-bold text-xs uppercase tracking-widest h-12 shadow-lg shadow-red-500/20"
+                            >
+                              Confirm Purge
+                           </AlertDialogAction>
+                         </AlertDialogFooter>
+                       </AlertDialogContent>
+                     </AlertDialog>
+                     
+                     <button 
+                       onClick={handleExport}
+                       className="w-full flex items-center cursor-pointer gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-600 hover:text-blue-600 transition-all group outline-none"
+                     >
                      <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-blue-100 flex items-center justify-center transition-colors">
                        <CloudDownload className="w-3.5 h-3.5" />
                      </div>
@@ -556,6 +580,8 @@ const AIChat = () => {
              
                </PopoverContent>
              </Popover>
+              </div>
+            </div>
           </div>
         </header>
 
@@ -570,12 +596,12 @@ const AIChat = () => {
               >
                 <div className="relative mb-8">
                    <div className="absolute inset-0 bg-blue-500 rounded-[2.5rem] blur-3xl opacity-10 animate-pulse" />
-                   <div className="w-24 h-24 bg-white rounded-[2.5rem] flex items-center justify-center relative z-10 border border-slate-100 shadow-2xl shadow-slate-200/50">
+                   <div className="w-24 h-24 bg-white dark:bg-zinc-900 rounded-[2.5rem] flex items-center justify-center relative z-10 border border-slate-100 dark:border-zinc-800 shadow-2xl shadow-slate-200/50 dark:shadow-black/60">
                      <Sparkles className="w-10 h-10 text-blue-500" />
                    </div>
                 </div>
-                <h2 className="text-xl font-black text-slate-800 mb-2 uppercase tracking-tight">Clinical Assistant Ready</h2>
-                <p className="text-[12px] text-slate-400 max-w-sm leading-relaxed font-bold uppercase tracking-widest">
+                <h2 className="text-xl font-black text-slate-800 dark:text-zinc-100 mb-2 uppercase tracking-tight">Clinical Assistant Ready</h2>
+                <p className="text-[12px] text-slate-400 dark:text-zinc-500 max-w-sm leading-relaxed font-bold uppercase tracking-widest">
                   Analyze cost, procedures, and timelines in real-time.
                 </p>
               </motion.div>
@@ -597,10 +623,10 @@ const AIChat = () => {
                       </div>
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Neural Link Processing</span>
                     </div>
-                    <div className="bg-white px-5 py-3.5 rounded-3xl rounded-tl-md border border-slate-100 flex gap-1.5 shadow-xl shadow-slate-200/20 items-center">
-                      <motion.span animate={{ scale: [1, 1.5, 1] }} transition={{ repeat: Infinity, duration: 1 }} className="w-2 h-2 bg-blue-200 rounded-full" />
-                      <motion.span animate={{ scale: [1, 1.5, 1] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-2 h-2 bg-blue-500 rounded-full" />
-                      <motion.span animate={{ scale: [1, 1.5, 1] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-2 h-2 bg-blue-200 rounded-full" />
+                    <div className="bg-white dark:bg-zinc-950 px-5 py-3.5 rounded-3xl rounded-tl-md border border-slate-100 dark:border-zinc-900 flex gap-1.5 shadow-xl shadow-slate-200/20 dark:shadow-black/40 items-center">
+                      <motion.span animate={{ scale: [1, 1.5, 1] }} transition={{ repeat: Infinity, duration: 1 }} className="w-2 h-2 bg-blue-200 dark:bg-blue-900/40 rounded-full" />
+                      <motion.span animate={{ scale: [1, 1.5, 1] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-2 h-2 bg-blue-500 dark:bg-blue-600 rounded-full" />
+                      <motion.span animate={{ scale: [1, 1.5, 1] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-2 h-2 bg-blue-200 dark:bg-blue-900/40 rounded-full" />
                     </div>
                   </div>
                 </div>
@@ -611,10 +637,10 @@ const AIChat = () => {
         </div>
 
         {/* Input Bar */}
-        <div className="border-t border-slate-100 bg-white px-4 py-4 shrink-0 shadow-sm">
+        <div className="border-t border-slate-100 dark:border-zinc-800 bg-white dark:bg-black px-4 py-4 shrink-0 shadow-sm">
           <div className="max-w-4xl mx-auto">
             {/* Quick Actions */}
-            {messages.length < 20 && (
+            {messages.length < 15 && (
               <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar px-1 items-center">
                 <QuickActionChip 
                   label="Cost Analysis" 
@@ -664,7 +690,7 @@ const AIChat = () => {
                     onChange={(e) => setInput(e.target.value)}
                     disabled={isTyping}
                     placeholder="Type clinical query..."
-                    className="w-full h-12 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500/20 transition-all"
+                    className="w-full h-12 px-4 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm font-medium dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-1 focus:ring-blue-500/20 transition-all"
                   />
                 </div>
                 <button 
@@ -680,8 +706,9 @@ const AIChat = () => {
         </div>
 
       </main>
-    </div>
-  )
+    </motion.div>
+  </div>
+)
 }
 
 export default AIChat

@@ -1,6 +1,6 @@
 import Foundation
 
-struct Tooth: Identifiable, Codable {
+struct Tooth: Identifiable, Codable, Equatable {
     let id: Int
     let name: String
     let type: String

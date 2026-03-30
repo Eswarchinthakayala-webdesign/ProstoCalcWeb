@@ -34,8 +34,8 @@ const AboutPage = () => {
   ]
 
   const milestones = [
-    { year: '2024', title: 'Concept & Research', desc: 'Identified the gap in chairside prosthodontic cost estimation and began clinical research.' },
-    { year: '2025', title: 'iOS App Launch', desc: 'Released ProstoCalc for iOS with CoreML-powered estimation and 7+ treatment categories.' },
+    { year: '2026', title: 'Concept & Research', desc: 'Identified the gap in chairside prosthodontic cost estimation and began clinical research.' },
+    { year: '2026', title: 'iOS App Launch', desc: 'Released ProstoCalc for iOS with CoreML-powered estimation and 7+ treatment categories.' },
     { year: '2026', title: 'Web Platform', desc: 'Expanding to web with real-time clinical decision support and multi-platform coverage.' },
   ]
 

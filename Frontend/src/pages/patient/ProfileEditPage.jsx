@@ -1,388 +1,393 @@
 import React, { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-
-import { 
-    User, MapPin, Calendar, Activity, 
-    Save, ChevronLeft, AlertCircle, CheckCircle2,
-    Map as MapIcon, Globe, FileText, Locate, Loader2,
-    Stethoscope, LogOut, Mail, Shield, Phone
+import {
+  User, MapPin, Calendar, Activity,
+  Save, ChevronLeft, Globe, Locate,
+  Mail, Shield, Loader2, MapPinOff, ChevronRight,
+  ArrowLeft,
+  Layout
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select, SelectContent, SelectItem,
+  SelectTrigger, SelectValue
+} from '@/components/ui/select'
 import { toast } from 'sonner'
 import { usePatientProfile } from '@/hooks/usePatientProfile'
+import NotificationBell from '@/components/NotificationBell'
+import PatientSidebar, { PatientSidebarTrigger } from '@/components/PatientSidebar'
+import UniversalLoader from '@/components/UniversalLoader'
+import { useSidebar } from '@/context/SidebarContext'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { cn } from '@/lib/utils'
+import { useTheme } from '@/context/ThemeContext'
+import { Button } from '@/components/ui/button'
+
+/* ─── Shared input ───────────────────────────────────────────────────────────── */
+const FormInput = ({ label, name, value, onChange, icon: Icon, type = 'text', placeholder }) => (
+  <div className="space-y-1.5 w-full">
+    <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500 block mb-1">{label}</label>
+    <div className="relative group/inp">
+      {Icon && (
+        <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 dark:text-slate-600 group-focus-within/inp:text-slate-600 dark:group-focus-within/inp:text-slate-400 transition-colors pointer-events-none" />
+      )}
+      <input
+        name={name} type={type} value={value || ''} onChange={onChange} placeholder={placeholder}
+        className={cn(
+          'w-full h-12 rounded-xl text-[13px] font-bold text-slate-700 dark:text-slate-200',
+          'bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800',
+          'placeholder:text-slate-300 dark:placeholder:text-slate-700 placeholder:font-medium',
+          'focus:outline-none focus:border-slate-400 dark:focus:border-slate-700 focus:ring-4 focus:ring-slate-500/5 dark:focus:ring-slate-500/10',
+          'transition-all duration-200 shadow-sm',
+          Icon ? 'pl-11 pr-4' : 'px-4'
+        )}
+      />
+    </div>
+  </div>
+)
+
+/* ─── Section card ───────────────────────────────────────────────────────────── */
+const SectionCard = ({ accentColor, icon: Icon, iconBg, iconText, title, subtitle, children }) => (
+  <div className="bg-white dark:bg-zinc-950 backdrop-blur-md border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden relative hover:border-slate-300 dark:hover:border-zinc-700 transition-all duration-300 group">
+    <div className={`absolute top-0 left-0 right-0 h-[3px] ${accentColor}`} />
+    <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/30 dark:bg-slate-900/40">
+      <div className="flex items-center gap-3">
+        <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${iconBg} shadow-sm group-hover:scale-105 transition-transform`}>
+          <Icon className={`w-4.5 h-4.5 ${iconText}`} />
+        </div>
+        <div>
+          <p className="text-[13px] font-black text-slate-900 dark:text-white leading-tight uppercase tracking-tight">{title}</p>
+          <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.15em] mt-0.5">{subtitle}</p>
+        </div>
+      </div>
+    </div>
+    <div className="p-6">{children}</div>
+  </div>
+)
 
 const ProfileEditPage = () => {
-    const navigate = useNavigate()
-    const { user } = useAuth()
-    const { profileData, loading, saving, updateProfile } = usePatientProfile(user?.id)
-    
-    const [formData, setFormData] = useState({
-        age: '',
-        gender: '',
-        medical_history: '',
-        street_address: '',
-        city: '',
-        district: '',
-        state: '',
-        postal_code: '',
-        country: '',
-        latitude: '',
-        longitude: ''
+  const navigate     = useNavigate()
+  const { user }     = useAuth()
+  const { profileData, loading, saving, updateProfile } = usePatientProfile(user?.id)
+  const { isCollapsed }  = useSidebar()
+  const isDesktop        = useMediaQuery('(min-width: 1280px)')
+  const { theme }        = useTheme()
+
+  const [formData, setFormData] = useState({
+    age: '', gender: '', medical_history: '',
+    street_address: '', city: '', district: '',
+    state: '', postal_code: '', country: '',
+    latitude: '', longitude: ''
+  })
+
+  useEffect(() => {
+    if (profileData) setFormData({
+      age:             profileData.age             || '',
+      gender:          profileData.gender          || '',
+      medical_history: profileData.medical_history || '',
+      street_address:  profileData.street_address  || '',
+      city:            profileData.city            || '',
+      district:        profileData.district        || '',
+      state:           profileData.state           || '',
+      postal_code:     profileData.postal_code     || '',
+      country:         profileData.country         || '',
+      latitude:        profileData.latitude        || '',
+      longitude:       profileData.longitude       || '',
     })
+  }, [profileData])
 
-    useEffect(() => {
-        if (profileData) {
-            setFormData({
-                age: profileData.age || '',
-                gender: profileData.gender || '',
-                medical_history: profileData.medical_history || '',
-                street_address: profileData.street_address || '',
-                city: profileData.city || '',
-                district: profileData.district || '',
-                state: profileData.state || '',
-                postal_code: profileData.postal_code || '',
-                country: profileData.country || '',
-                latitude: profileData.latitude || '',
-                longitude: profileData.longitude || ''
-            })
-        }
-    }, [profileData])
+  const set = (key, val) => setFormData(p => ({ ...p, [key]: val }))
+  const handleChange = e => set(e.target.name, e.target.value)
 
-    const handleDetectLocation = () => {
-        if (!("geolocation" in navigator)) {
-            toast.error("Geolocation is not supported by your browser")
-            return
-        }
-
-        toast.info("Detecting location...")
-        
-        navigator.geolocation.getCurrentPosition(
-            async (position) => {
-                const lat = position.coords.latitude
-                const lon = position.coords.longitude
-                
-                // 1. Set coordinates immediately
-                setFormData(prev => ({
-                    ...prev,
-                    latitude: lat,
-                    longitude: lon
-                }))
-
-                try {
-                    // 2. Reverse Geocode for address details
-                    // Note: In production, you should proxy this through your backend to hide referrers and handle rate limits better.
-                    // Nominatim requires a User-Agent. Browsers send one by default.
-                    const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&addressdetails=1`, {
-                        headers: {
-                            'Accept-Language': 'en-US,en;q=0.9'
-                        }
-                    })
-                    
-                    if (!response.ok) throw new Error("Geocoding service unavailable")
-                    
-                    const data = await response.json()
-                    const addr = data.address || {}
-                    
-                    if (data) {
-                        setFormData(prev => ({
-                            ...prev,
-                            // Update coordinates again just to be sure
-                            latitude: lat,
-                            longitude: lon,
-                            // Attempt to find the best matching fields
-                            // Attempt to find the best matching fields for street address
-                            street_address: (() => {
-                                const parts = []
-                                if (addr.house_number) parts.push(addr.house_number)
-                                if (addr.road || addr.pedestrian || addr.footway || addr.cycleway || addr.path) {
-                                    parts.push(addr.road || addr.pedestrian || addr.footway || addr.cycleway || addr.path)
-                                } else if (addr.hamlet || addr.neighbourhood || addr.suburb || addr.residential || addr.block || addr.building) {
-                                     parts.push(addr.block || addr.building || addr.residential || addr.hamlet || addr.neighbourhood || addr.suburb)
-                                } else if (addr.amenity || addr.shop || addr.tourism || addr.office) {
-                                    parts.push(addr.amenity || addr.shop || addr.tourism || addr.office)
-                                }
-                                return parts.join(' ').trim() || ''
-                            })(),
-                            city: addr.city || addr.town || addr.village || addr.municipality || addr.city_district || addr.county || '',
-                            district: addr.state_district || addr.county || addr.suburb || '',
-                            state: addr.state || addr.province || addr.region || '',
-                            postal_code: addr.postcode || '',
-                            country: addr.country || ''
-                        }))
-                        toast.success("Address details auto-filled!")
-                    }
-                } catch (error) {
-                    console.error("Auto-fill failed:", error)
-                    toast.warning("Coordinates found, but could not auto-fill address.")
-                }
-            },
-            (error) => {
-                toast.error("Location detection failed: " + error.message)
-            },
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
-        )
-    }
-
-    const handleSubmit = async (e) => {
-        e.preventDefault()
-        
-        const payload = {
-            age: parseInt(formData.age) || 0,
-            gender: formData.gender,
-            medical_history: formData.medical_history,
-            street_address: formData.street_address,
-            city: formData.city,
-            district: formData.district,
-            state: formData.state,
-            postal_code: formData.postal_code,
-            country: formData.country,
-            latitude: parseFloat(formData.latitude) || 0,
-            longitude: parseFloat(formData.longitude) || 0
-        }
-
-        const success = await updateProfile(payload)
-        if (success) {
-            navigate('/patient/profile')
-        }
-    }
-
-    if (loading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center bg-slate-50">
-                <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-            </div>
-        )
-    }
-
-    return (
-        <div className="min-h-screen bg-slate-50 relative pb-20">
-             {/* Grid Background Pattern */}
-             <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 pointer-events-none"></div>
-             <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]"></div>
-
-            {/* 1. Professional Global Header */}
-            {/* 1. Professional Global Header - Context Specific */}
-            {/* 1. Professional Global Header - Context Specific */}
-            <div className="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-50">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-                     {/* Left: Back & Title */}
-                    <div className="flex items-center gap-3 sm:gap-4">
-                        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="rounded-full hover:bg-slate-100 text-slate-500 -ml-2 shrink-0">
-                             <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
-                        </Button>
-                        <div>
-                            <h1 className="text-lg sm:text-xl font-bold text-slate-900 truncate max-w-[200px] sm:max-w-none">Edit Profile</h1>
-                        </div>
-                    </div>
-
-                     {/* Right: Actions */}
-                    <div className="flex items-center gap-2 sm:gap-3">
-                        <Button variant="outline" onClick={() => navigate(-1)} className="hidden sm:flex border-slate-200 text-slate-600 font-bold">
-                            Cancel
-                        </Button>
-                        <Button onClick={handleSubmit} disabled={saving} size="sm" className="bg-slate-900 hover:bg-slate-800 text-white gap-2 font-bold shadow-lg shadow-slate-900/20 h-9 sm:h-10 px-3 sm:px-4">
-                            {saving ? <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" /> : <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-                            <span className="hidden xs:inline">Save</span><span className="hidden sm:inline"> Changes</span>
-                            <span className="inline xs:hidden">Save</span>
-                        </Button>
-                    </div>
-                </div>
-            </div>
-
-            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 relative z-10 w-full">
-                <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 items-start">
-                    
-                    {/* Left Column: Personal Info */}
-                    <div className="space-y-6">
-                    
-                    {/* Demographics */}
-                    <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-6">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-4">
-                            <User className="w-5 h-5 text-blue-500" />
-                            <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">Demographics</h2>
-                        </div>
-                        
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                            <div className="space-y-2">
-                                <Label htmlFor="age">Age</Label>
-                                <div className="relative">
-                                    <Input 
-                                        id="age" 
-                                        type="number" 
-                                        placeholder="Age" 
-                                        value={formData.age}
-                                        onChange={(e) => setFormData({...formData, age: e.target.value})}
-                                        className="pl-10"
-                                    />
-                                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                                </div>
-                            </div>
-                            
-                            <div className="space-y-2">
-                                <Label htmlFor="gender">Gender</Label>
-                                <Select 
-                                    value={formData.gender} 
-                                    onValueChange={(value) => setFormData({...formData, gender: value})}
-                                >
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Select gender" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Male">Male</SelectItem>
-                                        <SelectItem value="Female">Female</SelectItem>
-                                        <SelectItem value="Other">Other</SelectItem>
-                                        <SelectItem value="Prefer_not_to_say">Prefer not to say</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="medical_history">Medical History</Label>
-                            <Textarea 
-                                id="medical_history" 
-                                placeholder="Any relevant medical conditions, allergies, or past treatments..."
-                                className="min-h-[120px] resize-none"
-                                value={formData.medical_history}
-                                onChange={(e) => setFormData({...formData, medical_history: e.target.value})}
-                            />
-                            <p className="text-xs text-slate-500">This information helps clinicians prepare for your visit.</p>
-                        </div>
-                    </section>
-                    </div>
-
-                    {/* Right Column: Location */}
-                    <div className="space-y-6">
-
-                    {/* Address & Location */}
-                    <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-6">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-4">
-                            <MapPin className="w-5 h-5 text-emerald-500" />
-                            <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">Location Details</h2>
-                        </div>
-                        
-                        <div className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="street_address">Street Address</Label>
-                                <Input 
-                                    id="street_address" 
-                                    placeholder="123 Main St, Apt 4B" 
-                                    value={formData.street_address}
-                                    onChange={(e) => setFormData({...formData, street_address: e.target.value})}
-                                />
-                            </div>
-                            
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="district">District</Label>
-                                    <Input 
-                                        id="district" 
-                                        placeholder="District / County" 
-                                        value={formData.district}
-                                        onChange={(e) => setFormData({...formData, district: e.target.value})}
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="city">City</Label>
-                                    <Input 
-                                        id="city" 
-                                        placeholder="City" 
-                                        value={formData.city}
-                                        onChange={(e) => setFormData({...formData, city: e.target.value})}
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="state">State / Province</Label>
-                                    <Input 
-                                        id="state" 
-                                        placeholder="State" 
-                                        value={formData.state}
-                                        onChange={(e) => setFormData({...formData, state: e.target.value})}
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="postal_code">Postal / Zip Code</Label>
-                                    <Input 
-                                        id="postal_code" 
-                                        placeholder="00000" 
-                                        value={formData.postal_code}
-                                        onChange={(e) => setFormData({...formData, postal_code: e.target.value})}
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label htmlFor="country">Country</Label>
-                                <Input 
-                                    id="country" 
-                                    placeholder="Country" 
-                                    value={formData.country}
-                                    onChange={(e) => setFormData({...formData, country: e.target.value})}
-                                />
-                            </div>
-                        </div>
-
-                        <div className="pt-4 border-t border-slate-100">
-                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                                <Label className="text-slate-600">Geographic Coordinates</Label>
-                                <Button type="button" variant="outline" size="sm" onClick={handleDetectLocation} className="text-blue-600 border-blue-200 hover:bg-blue-50 w-full sm:w-auto justify-center">
-                                    <Locate className="w-3.5 h-3.5 mr-2" />
-                                    Detect <span className="hidden sm:inline ml-1">Current Location</span>
-                                </Button>
-                             </div>
-                             <div className="grid grid-cols-2 gap-4">
-                                <div className="relative">
-                                    <Input 
-                                        placeholder="Latitude" 
-                                        value={formData.latitude}
-                                        onChange={(e) => setFormData({...formData, latitude: e.target.value})}
-                                        className="pl-8 bg-slate-50 font-mono text-xs"
-                                    />
-                                    <span className="absolute left-3 top-3 text-slate-400 text-xs font-bold">Lat</span>
-                                </div>
-                                <div className="relative">
-                                    <Input 
-                                        placeholder="Longitude" 
-                                        value={formData.longitude} 
-                                        onChange={(e) => setFormData({...formData, longitude: e.target.value})}
-                                        className="pl-9 bg-slate-50 font-mono text-xs"
-                                    />
-                                    <span className="absolute left-3 top-3 text-slate-400 text-xs font-bold">Lng</span>
-                                </div>
-                             </div>
-                             
-                             {(formData.latitude && formData.longitude && (parseFloat(formData.latitude) !== 0 || parseFloat(formData.longitude) !== 0)) && (
-                                <div className="mt-4 h-48 w-full rounded-xl overflow-hidden border border-slate-200">
-                                    <iframe 
-                                        width="100%" 
-                                        height="100%" 
-                                        frameBorder="0" 
-                                        scrolling="no" 
-                                        marginHeight="0" 
-                                        marginWidth="0" 
-                                        src={`https://www.openstreetmap.org/export/embed.html?bbox=${parseFloat(formData.longitude) - 0.0025}%2C${parseFloat(formData.latitude) - 0.0025}%2C${parseFloat(formData.longitude) + 0.0025}%2C${parseFloat(formData.latitude) + 0.0025}&layer=mapnik&marker=${formData.latitude}%2C${formData.longitude}`} 
-                                        className="w-full h-full"
-                                    />
-                                </div>
-                             )}
-
-                             <p className="text-[10px] text-slate-400 mt-2">Used for finding nearby clinics and services.</p>
-                        </div>
-                    </section>
-                    </div>
-                </form>
-            </main>
-        </div>
+  const handleDetectLocation = () => {
+    if (!('geolocation' in navigator)) { toast.error('Geolocation not supported'); return }
+    toast.info('Accessing clinical sensors…')
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords: { latitude: lat, longitude: lon } }) => {
+        setFormData(p => ({ ...p, latitude: lat, longitude: lon }))
+        try {
+          const res  = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&addressdetails=1`, { headers: { 'Accept-Language': 'en-US,en' } })
+          const data = await res.json()
+          const addr = data.address || {}
+          const streetParts = [addr.house_number, addr.road || addr.pedestrian || addr.footway || addr.path || addr.neighbourhood].filter(Boolean)
+          setFormData(p => ({
+            ...p, latitude: lat, longitude: lon,
+            street_address: streetParts.join(' ').trim() || p.street_address,
+            city:        addr.city || addr.town || addr.village || addr.municipality || '',
+            district:    addr.state_district || addr.county || addr.suburb || '',
+            state:       addr.state || addr.province || addr.region || '',
+            postal_code: addr.postcode || '',
+            country:     addr.country || '',
+          }))
+          toast.success('Geographic data synchronized.')
+        } catch { toast.warning('Coordinates locked, address lookup failed') }
+      },
+      err => toast.error('Sensor error: ' + err.message),
+      { enableHighAccuracy: true, timeout: 15000 }
     )
+  }
+
+  const handleSubmit = async e => {
+    if (e) e.preventDefault()
+    const payload = {
+      age:             parseInt(formData.age)       || 0,
+      gender:          formData.gender,
+      medical_history: formData.medical_history,
+      street_address:  formData.street_address,
+      city:            formData.city,
+      district:        formData.district,
+      state:           formData.state,
+      postal_code:     formData.postal_code,
+      country:         formData.country,
+      latitude:        parseFloat(formData.latitude)  || 0,
+      longitude:       parseFloat(formData.longitude) || 0,
+    }
+    const ok = await updateProfile(payload)
+    if (ok) navigate('/patient/profile')
+  }
+
+  if (loading) return (
+     <div className="h-screen bg-slate-50 dark:bg-black flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+            <motion.div 
+                animate={{ rotate: 360 }} 
+                transition={{ repeat: Infinity, duration: 2, ease: "linear" }}
+                className="w-12 h-12 border-4 border-slate-200 dark:border-slate-800 border-t-slate-600 dark:border-t-slate-400 rounded-full"
+            />
+            <p className="text-[10px] font-black text-slate-400 dark:text-slate-600 uppercase tracking-[0.2em]">Accessing Registry...</p>
+        </div>
+    </div>
+  )
+
+  const hasCoords = formData.latitude && formData.longitude &&
+    (parseFloat(formData.latitude) !== 0 || parseFloat(formData.longitude) !== 0)
+
+  return (
+    <div className="flex h-screen bg-slate-50 dark:bg-black overflow-hidden transition-colors duration-300 font-sans">
+      <PatientSidebar />
+
+      <motion.div
+        initial={false}
+        animate={{ marginLeft: isDesktop ? (isCollapsed ? 100 : 300) : 0 }}
+        transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+        className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto relative"
+      >
+        <div className="absolute inset-0 opacity-100 pointer-events-none" 
+             style={{ backgroundImage: `radial-gradient(${theme === 'dark' ? '#18181b' : '#e2e8f0'} 1.5px, transparent 1.5px)`, backgroundSize: '24px 24px' }} />
+
+        {/* ══ HEADER ══════════════════════════════ */}
+        <header className="sticky top-0 z-50 bg-white/80 dark:bg-black/80 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800 shrink-0">
+          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="h-14 sm:h-16 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <PatientSidebarTrigger />
+                <button
+                  onClick={() => navigate(-1)}
+                  className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600 transition-all shrink-0 active:scale-95"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <div className="min-w-0">
+                  <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tighter leading-none uppercase">Modify Registry</h1>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest mt-1 hidden sm:block">Configuration Console</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                <Button
+                  onClick={() => navigate(-1)}
+                  variant="ghost"
+                  className="hidden sm:flex h-9 px-4 rounded-xl text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 uppercase tracking-widest"
+                >
+                  Discard
+                </Button>
+                <NotificationBell color="slate" />
+                <Button
+                  onClick={handleSubmit}
+                  disabled={saving}
+                  className="flex items-center gap-2 h-10 px-6 rounded-xl text-[11px] font-black text-white bg-blue-600 dark:bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 shadow-lg shadow-blue-600/20 transition-all active:scale-95 uppercase tracking-widest"
+                >
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  Commit Changes
+                </Button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* ══ CONTENT ═════════════════════════════ */}
+        <main className="relative z-10 flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-24">
+          <form onSubmit={handleSubmit} className="space-y-8">
+            
+            {/* Upper Identity Panel */}
+            <div className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden relative shadow-sm p-6 flex items-center gap-5">
+              <div className="absolute top-0 left-0 right-0 h-[3px] bg-blue-600 dark:bg-blue-500" />
+              <div className="w-16 h-16 bg-blue-600 dark:bg-blue-600 rounded-2xl flex items-center justify-center text-white text-2xl font-black shadow-inner rotate-[-2deg]">
+                {user?.full_name?.charAt(0) || 'P'}
+              </div>
+              <div className="min-w-0">
+                <p className="text-[16px] font-black text-slate-900 dark:text-white leading-tight uppercase tracking-tight">{user?.full_name || "Guest Patient"}</p>
+                <div className="flex items-center gap-3 mt-1.5">
+                    <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 truncate">{user?.email}</span>
+                    <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
+                    <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-500 uppercase tracking-widest">Authenticated Account</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {/* LEFT — primary data */}
+              <div className="space-y-8">
+                <SectionCard
+                  accentColor="bg-blue-600 dark:bg-blue-500"
+                  icon={User} iconBg="bg-zinc-50 dark:bg-zinc-900 border-zinc-100 dark:border-zinc-800" iconText="text-blue-600 dark:text-blue-400"
+                  title="Primary Metrics" subtitle="Identity Parameters"
+                >
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Age */}
+                      <div className="space-y-1.5 w-full">
+                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500 block mb-1">Chronological Age</label>
+                        <div className="relative group/inp">
+                          <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 dark:text-slate-600 group-focus-within/inp:text-slate-600 transition-colors pointer-events-none" />
+                          <input
+                            name="age" type="number" value={formData.age} placeholder="Cycles"
+                            onChange={handleChange}
+                            className="w-full h-12 pl-11 pr-4 rounded-xl text-[13px] font-black text-slate-700 dark:text-slate-200 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-700 focus:ring-4 focus:ring-slate-500/5 transition-all shadow-sm"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Gender */}
+                      <div className="space-y-1.5 w-full">
+                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500 block mb-1">Classification</label>
+                        <Select value={formData.gender} onValueChange={v => set('gender', v)}>
+                          <SelectTrigger className="h-12 rounded-xl border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[13px] font-black text-slate-700 dark:text-slate-200 focus:ring-4 focus:ring-slate-500/5 focus:border-slate-400 transition-all shadow-sm">
+                            <SelectValue placeholder="Select" />
+                          </SelectTrigger>
+                          <SelectContent className="dark:bg-slate-900 dark:border-slate-800">
+                            <SelectItem value="Male"               className="text-[13px] font-bold">Male</SelectItem>
+                            <SelectItem value="Female"             className="text-[13px] font-bold">Female</SelectItem>
+                            <SelectItem value="Other"              className="text-[13px] font-bold">Other</SelectItem>
+                            <SelectItem value="Prefer_not_to_say"  className="text-[13px] font-bold italic text-slate-400">Restricted Access</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500 block mb-1">Clinical Background</label>
+                      <textarea
+                        name="medical_history" value={formData.medical_history}
+                        onChange={handleChange} rows={6}
+                        placeholder="Log any physiological conditions, allergens, or previous treatments…"
+                        className="w-full px-4 py-4 rounded-xl text-[13px] font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 focus:outline-none focus:border-slate-400 dark:focus:border-zinc-700 focus:ring-4 focus:ring-slate-500/5 transition-all resize-none shadow-sm placeholder:text-slate-300 dark:placeholder:text-slate-700 placeholder:font-medium"
+                      />
+                      <div className="flex items-center gap-2 mt-2 px-1">
+                          <Activity className="w-3 h-3 text-slate-400" />
+                          <p className="text-[10px] font-bold text-slate-400 dark:text-slate-600 uppercase tracking-wide">Data assists in diagnosis preparation.</p>
+                      </div>
+                    </div>
+                  </div>
+                </SectionCard>
+              </div>
+
+              {/* RIGHT — location data */}
+              <div className="space-y-8">
+                <SectionCard
+                  accentColor="bg-emerald-500/80"
+                  icon={MapPin} iconBg="bg-emerald-50 dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-900/30" iconText="text-emerald-600 dark:text-emerald-500"
+                  title="Geographic Uplink" subtitle="Spatial Coordination"
+                >
+                  <div className="space-y-5">
+                    <FormInput label="Deployment Address"  name="street_address" value={formData.street_address} onChange={handleChange} icon={MapPin}  placeholder="Unit, Street..." />
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormInput label="Urban Node"  name="city"     value={formData.city}     onChange={handleChange} placeholder="City" />
+                      <FormInput label="Postal Tag"  name="postal_code" value={formData.postal_code} onChange={handleChange} placeholder="Routing" />
+                    </div>
+
+                    <FormInput label="Global Sector" name="country" value={formData.country} onChange={handleChange} icon={Globe} placeholder="Domain" />
+
+                    <div className="h-px bg-slate-100 dark:bg-slate-800 my-2" />
+
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">Sensor Coordinates</label>
+                        <button
+                          type="button"
+                          onClick={handleDetectLocation}
+                          className="flex items-center gap-1.5 h-8 px-4 rounded-xl text-[10px] font-black text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-all shadow-sm uppercase tracking-widest active:scale-95"
+                        >
+                          <Locate className="w-3 h-3" />
+                          Auto-Sync
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500 block mb-1">Latitude</label>
+                          <input
+                            name="latitude" value={formData.latitude}
+                            onChange={handleChange} placeholder="0.000"
+                            className="w-full h-12 px-4 rounded-xl text-[12px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 focus:outline-none focus:border-slate-400 transition-all shadow-inner"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500 block mb-1">Longitude</label>
+                          <input
+                            name="longitude" value={formData.longitude}
+                            onChange={handleChange} placeholder="0.000"
+                            className="w-full h-12 px-4 rounded-xl text-[12px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 focus:outline-none focus:border-slate-400 transition-all shadow-inner"
+                          />
+                        </div>
+                      </div>
+
+                      <div className={cn('rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/40 transition-all duration-500 shadow-inner', hasCoords ? 'h-48' : 'h-24')}>
+                        {hasCoords ? (
+                          <iframe
+                            width="100%" height="100%"
+                            frameBorder="0" scrolling="no"
+                            src={`https://www.openstreetmap.org/export/embed.html?bbox=${parseFloat(formData.longitude)-0.0025}%2C${parseFloat(formData.latitude)-0.0025}%2C${parseFloat(formData.longitude)+0.0025}%2C${parseFloat(formData.latitude)+0.0025}&layer=mapnik&marker=${formData.latitude}%2C${formData.longitude}`}
+                            className={`w-full h-full grayscale-[0.3] opacity-80 ${theme === 'dark' ? 'invert hue-rotate-180 brightness-90' : ''}`}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center gap-2">
+                              <MapPinOff className="w-5 h-5 text-slate-300 dark:text-slate-700" />
+                            <p className="text-[10px] font-black text-slate-300 dark:text-slate-700 uppercase tracking-widest">Awaiting spatial data</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </SectionCard>
+              </div>
+            </div>
+
+            {/* Final Submission */}
+            <div className="pt-6 border-t border-slate-200 dark:border-slate-800 flex items-center justify-center lg:justify-end gap-4">
+                <Button
+                  onClick={() => navigate(-1)}
+                  variant="ghost" 
+                  className="h-12 px-8 rounded-xl text-[12px] font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 uppercase tracking-widest"
+                >
+                  Discard Changes
+                </Button>
+                <Button
+                  onClick={handleSubmit}
+                  disabled={saving}
+                  className="h-12 px-10 rounded-xl text-[12px] font-black text-white bg-blue-600 dark:bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 shadow-xl shadow-blue-600/20 uppercase tracking-widest active:scale-95"
+                >
+                  {saving ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <Save className="w-5 h-5 mr-2" />}
+                  Finalize Registry Update
+                </Button>
+            </div>
+          </form>
+        </main>
+      </motion.div>
+    </div>
+  )
 }
 
 export default ProfileEditPage

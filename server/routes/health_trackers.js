@@ -14,10 +14,14 @@ const setupQueries = [
     `CREATE TABLE IF NOT EXISTS habit_reduction_logs (
         id INT AUTO_INCREMENT PRIMARY KEY,
         patient_id INT NOT NULL,
-        entry_date DATE NOT NULL,
+        entry_datetime DATETIME NOT NULL,
         tobacco_count INT DEFAULT 0,
         areca_count INT DEFAULT 0,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        craving_level INT DEFAULT NULL,
+        mood_score INT DEFAULT NULL,
+        trigger_type VARCHAR(100) DEFAULT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_patient_date (patient_id, entry_datetime)
     )`,
     `CREATE TABLE IF NOT EXISTS health_streaks (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -59,6 +63,13 @@ const setupQueries = [
         is_completed BOOLEAN DEFAULT FALSE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY unique_daily_log (patient_id, streak_type, log_date)
+    )`,
+    `CREATE TABLE IF NOT EXISTS behavior_baseline (
+        patient_id INT PRIMARY KEY,
+        tobacco_baseline INT DEFAULT 0,
+        areca_baseline INT DEFAULT 0,
+        baseline_recorded_date DATETIME,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`
 ];
 
@@ -135,16 +146,14 @@ router.post('/log_habit_entry', async (req, res) => {
         // Update streak if full abstinence day (sum of counts for day == 0)
         // Check total distinct intake for *today*
         const todayStart = new Date().toISOString().split('T')[0];
+        // Update streak if full abstinence day
         const [dailyRows] = await db.execute(
-            'SELECT SUM(tobacco_count) as t, SUM(areca_count) as a FROM habit_reduction_logs WHERE patient_id = ? AND entry_datetime >= ?',
-            [patient_id, todayStart]
+            'SELECT SUM(tobacco_count) as t FROM habit_reduction_logs WHERE patient_id = ? AND entry_datetime LIKE ?',
+            [patient_id, `${todayStart}%`]
         );
+        const dailyTobacco = dailyRows[0].t === null ? 0 : Number(dailyRows[0].t);
+        const isTobaccoFree = (dailyTobacco === 0) ? 1 : 0;
 
-        const dailyTobacco = dailyRows[0].t || 0;
-        const dailyAreca = dailyRows[0].a || 0;
-
-        // Auto-update daily_streak_logs for tobacco_free
-        const isTobaccoFree = (dailyTobacco === 0);
         await db.execute(
             `INSERT INTO daily_streak_logs (patient_id, streak_type, log_date, is_completed)
              VALUES (?, 'tobacco_free', ?, ?)
@@ -356,11 +365,42 @@ router.get('/get_streak_analytics', async (req, res) => {
                 [patient_id, stype]
             );
 
-            // 3. Current streak (consecutive completed from today backwards)
+            // 3. Current streak (consecutive completed from most recent day backwards)
             let currentStreak = 0;
-            for (const log of allLogs) {
+            const toISODate = (d) => {
+                const date = new Date(d);
+                const offset = date.getTimezoneOffset();
+                const localDate = new Date(date.getTime() - (offset * 60 * 1000));
+                return localDate.toISOString().split('T')[0];
+            };
+
+            const today = toISODate(new Date());
+            let lastDate = null;
+
+            for (let i = 0; i < allLogs.length; i++) {
+                const log = allLogs[i];
+                const logDateStr = toISODate(log.log_date);
+                
+                if (i === 0) {
+                    // Check if the most recent log is today or yesterday
+                    const logDate = new Date(logDateStr);
+                    const todayDate = new Date(today);
+                    const diffDays = Math.round(Math.abs(todayDate - logDate) / (1000 * 60 * 60 * 24));
+                    
+                    if (diffDays > 1) {
+                        break;
+                    }
+                } else if (lastDate) {
+                    const currDate = new Date(logDateStr);
+                    const prevDate = new Date(lastDate);
+                    const diffDays = Math.round(Math.abs(prevDate - currDate) / (1000 * 60 * 60 * 24));
+                    
+                    if (diffDays > 1) break;
+                }
+
                 if (log.is_completed) {
                     currentStreak++;
+                    lastDate = logDateStr;
                 } else {
                     break;
                 }
@@ -385,17 +425,13 @@ router.get('/get_streak_analytics', async (req, res) => {
             const completionRate = totalDays > 0 ? Math.round((completedDays / totalDays) * 100) : 0;
 
             // 6. 7-day rolling metrics
-            const sevenDaysAgo = new Date();
-            sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-            const sevenStr = sevenDaysAgo.toISOString().split('T')[0];
-            const toDateStr = (d) => typeof d === 'string' ? d : d.toISOString().split('T')[0];
+            const sevenStr = toISODate(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
+            const toDateStr = (d) => toISODate(d);
             const recent7 = logs.filter(l => toDateStr(l.log_date) >= sevenStr);
             const recent7completed = recent7.filter(l => l.is_completed).length;
 
             // 7. Previous week (8-14 days ago)
-            const fourteenDaysAgo = new Date();
-            fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
-            const fourteenStr = fourteenDaysAgo.toISOString().split('T')[0];
+            const fourteenStr = toISODate(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000));
             const prevWeek = logs.filter(l => toDateStr(l.log_date) >= fourteenStr && toDateStr(l.log_date) < sevenStr);
             const prevWeekCompleted = prevWeek.filter(l => l.is_completed).length;
 
@@ -640,7 +676,28 @@ router.post('/log_medication', async (req, res) => {
 
                 if (allTaken) {
                     await updateStreak(patientId, 'medication_compliance', logDate);
+                } else {
+                    // One med was missed or not logged yet, but if this one specifically was marked 'missed', 
+                    // we should ensure the daily compliance is false
+                    await db.execute(
+                        `INSERT INTO daily_streak_logs (patient_id, streak_type, log_date, is_completed)
+                         VALUES (?, 'medication_compliance', ?, FALSE)
+                         ON DUPLICATE KEY UPDATE is_completed = FALSE`,
+                        [patientId, logDate]
+                    );
                 }
+            }
+        } else if (status === 'missed') {
+            // If even one med is missed, the whole day compliance is false
+            const [medRows] = await db.execute('SELECT patient_id FROM medications WHERE id = ?', [medication_id]);
+            if (medRows.length > 0) {
+                const patientId = medRows[0].patient_id;
+                await db.execute(
+                    `INSERT INTO daily_streak_logs (patient_id, streak_type, log_date, is_completed)
+                     VALUES (?, 'medication_compliance', ?, FALSE)
+                     ON DUPLICATE KEY UPDATE is_completed = FALSE`,
+                    [patientId, logDate]
+                );
             }
         }
         // --- STREAK LOGIC END ---

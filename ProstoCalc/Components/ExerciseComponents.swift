@@ -328,7 +328,7 @@ struct StreakView: View {
     
     var body: some View {
         HStack {
-            if #available(iOS 17.0, *) {
+            if #available(iOS 18.0, *) {
                 Image(systemName: "flame.fill")
                     .foregroundColor(.orange)
                     .font(.system(size: 24))

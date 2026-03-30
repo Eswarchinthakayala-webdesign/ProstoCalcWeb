@@ -33,7 +33,7 @@ struct DentistProfileView: View {
                     Button(action: { dismiss() }) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(.dentalDarkBlue)
+                            .foregroundColor(.teal)
                             .frame(width: 44, height: 44)
                             .background(Circle().fill(Color.white.opacity(0.8)))
                     }
@@ -197,11 +197,12 @@ struct DentistProfileView: View {
             }
         }
         .navigationBarHidden(true)
-        .sheet(isPresented: $showAIAssistant) {
+        .fullScreenCover(isPresented: $showAIAssistant) {
             let did = String(describing: dentistData["id"] ?? "0")
-            PuterChatView(userId: did, role: "dentist")
+            let name = dentistData["full_name"] as? String ?? "Doctor"
+            PuterChatView(userId: did, role: "dentist", userName: name)
         }
-        .sheet(isPresented: $showForgotPassword) {
+        .fullScreenCover(isPresented: $showForgotPassword) {
             NavigationView {
                 ForgotPasswordRequestView(viewModel: ForgotPasswordViewModel())
             }

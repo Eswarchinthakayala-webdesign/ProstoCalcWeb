@@ -29,21 +29,17 @@ struct ClinicDetailView: View {
                     Button(action: { dismiss() }) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(.dentalDarkBlue)
+                            .foregroundColor(.teal)
                             .frame(width: 44, height: 44)
                             .background(Circle().fill(Color.white.opacity(0.8)))
                     }
-                    
-                    Text("Clinical Portfolio")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(.dentalDarkBlue)
                     
                     Spacer()
                     
                     Button(action: { /* Share logic */ }) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(.dentalDarkBlue)
+                            .foregroundColor(.teal)
                             .frame(width: 44, height: 44)
                             .background(Circle().fill(Color.white.opacity(0.8)))
                     }

@@ -3,7 +3,7 @@ import Combine
 
 class ExerciseService: ObservableObject {
     static let shared = ExerciseService()
-    private let baseURL = "http://172.25.85.212:3000" // Use actual server URL in prod
+    private let baseURL = "http://172.25.84.86:3000"
     
     @Published var exercises: [Exercise] = []
     @Published var progress: ExerciseProgress?

@@ -57,84 +57,7 @@ router.get('/get_dentist_details', async (req, res) => {
     }
 });
 
-// Save Dentist Full Profile
-router.post('/save_dentist_full_profile', async (req, res) => {
-    const { 
-        dentist_id, 
-        full_name, 
-        clinic_name, 
-        license_number, 
-        clinic_address, 
-        clinic_city, 
-        clinic_phone, 
-        latitude, 
-        longitude,
-        specialization,
-        experience_years,
-        consultation_fee
-    } = req.body;
-
-    if (!dentist_id) {
-        return res.json({ status: 'error', message: 'Missing dentist ID.' });
-    }
-
-    const conn = await db.getConnection();
-    try {
-        await conn.beginTransaction();
-
-        // 1. Update basic info in dentists table
-        await conn.execute(`
-            UPDATE dentists SET 
-            full_name = ?,
-            clinic_name = ?,
-            license_number = ?,
-            clinic_address = ?,
-            clinic_city = ?,
-            clinic_phone = ?,
-            latitude = ?,
-            longitude = ?
-            WHERE id = ?
-        `, [
-            full_name || '', 
-            clinic_name || '', 
-            license_number || '', 
-            clinic_address || '', 
-            clinic_city || '', 
-            clinic_phone || '', 
-            latitude || 0, 
-            longitude || 0, 
-            dentist_id
-        ]);
-
-        // 2. Update or Insert into dentist_profiles table
-        const [existingProfile] = await conn.execute('SELECT dentist_id FROM dentist_profiles WHERE dentist_id = ?', [dentist_id]);
-        
-        if (existingProfile.length > 0) {
-            await conn.execute(`
-                UPDATE dentist_profiles SET 
-                specialization = ?,
-                experience_years = ?,
-                consultation_fee = ?
-                WHERE dentist_id = ?
-            `, [specialization || '', experience_years || 0, consultation_fee || 0, dentist_id]);
-        } else {
-            await conn.execute(`
-                INSERT INTO dentist_profiles (dentist_id, specialization, experience_years, consultation_fee) 
-                VALUES (?, ?, ?, ?)
-            `, [dentist_id, specialization || '', experience_years || 0, consultation_fee || 0]);
-        }
-
-        await conn.commit();
-        res.json({ status: 'success', message: 'Profile updated successfully.' });
-    } catch (err) {
-        await conn.rollback();
-        res.json({ status: 'error', message: `Database error: ${err.message}` });
-    } finally {
-        conn.release();
-    }
-});
-
-
+// Save Dentist Profile
 router.post('/save_dentist_profile', async (req, res) => {
     const { dentist_id, full_name, bio, specialities, professional_id, experience_years } = req.body;
     if (!dentist_id || !full_name) {
@@ -217,17 +140,9 @@ router.get('/get_dentist_settings', async (req, res) => {
     try {
         const [rows] = await db.execute('SELECT * FROM dentist_settings WHERE dentist_id = ?', [dentist_id]);
         if (rows.length > 0) {
-            const settings = rows[0];
-            res.json({ 
-                status: 'success', 
-                data: {
-                    ...settings,
-                    visible_to_patients: !!settings.visible_to_patients,
-                    accept_patient_requests: !!settings.accept_patient_requests
-                } 
-            });
+            res.json({ status: 'success', data: rows[0] });
         } else {
-            res.json({ status: 'success', data: { dentist_id: parseInt(dentist_id), visible_to_patients: true, accept_patient_requests: true, consultation_mode: 'FULL' } });
+            res.json({ status: 'success', data: { dentist_id: parseInt(dentist_id), visible_to_patients: 1, accept_patient_requests: 1, consultation_mode: 'FULL' } });
         }
     } catch (err) {
         res.json({ status: 'error', message: err.message });
@@ -262,4 +177,75 @@ router.get('/list_dentists', async (req, res) => {
     }
 });
 
+// Save Dentist Full Profile (Combined)
+router.post('/save_dentist_full_profile', async (req, res) => {
+    const { 
+        dentist_id, full_name, license_number, 
+        specialization, experience_years, 
+        clinic_name, clinic_address, clinic_city, 
+        clinic_phone, consultation_fee,
+        latitude, longitude 
+    } = req.body;
+
+    if (!dentist_id) {
+        return res.json({ status: 'error', message: 'Missing dentist ID.' });
+    }
+
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+
+        // 1. Update Core Dentist Table
+        await connection.execute(`
+            UPDATE dentists SET 
+            full_name = ?,
+            license_number = ?,
+            clinic_name = ?,
+            clinic_address = ?,
+            clinic_city = ?,
+            clinic_phone = ?,
+            latitude = ?,
+            longitude = ?
+            WHERE id = ?
+        `, [
+            full_name || '', 
+            license_number || '', 
+            clinic_name || '', 
+            clinic_address || '', 
+            clinic_city || '', 
+            clinic_phone || '', 
+            latitude || null, 
+            longitude || null, 
+            dentist_id
+        ]);
+
+        // 2. Update/Insert Profile Table
+        const [existingProfile] = await connection.execute('SELECT dentist_id FROM dentist_profiles WHERE dentist_id = ?', [dentist_id]);
+        
+        if (existingProfile.length > 0) {
+            await connection.execute(`
+                UPDATE dentist_profiles SET 
+                specialization = ?,
+                experience_years = ?,
+                consultation_fee = ?
+                WHERE dentist_id = ?
+            `, [specialization || '', experience_years || 0, consultation_fee || 0, dentist_id]);
+        } else {
+            await connection.execute(`
+                INSERT INTO dentist_profiles (dentist_id, specialization, experience_years, consultation_fee)
+                VALUES (?, ?, ?, ?)
+            `, [dentist_id, specialization || '', experience_years || 0, consultation_fee || 0]);
+        }
+
+        await connection.commit();
+        res.json({ status: 'success', message: 'Clinical identity synchronized successfully.' });
+    } catch (err) {
+        await connection.rollback();
+        res.json({ status: 'error', message: `Database error: ${err.message}` });
+    } finally {
+        connection.release();
+    }
+});
+
 module.exports = router;
+

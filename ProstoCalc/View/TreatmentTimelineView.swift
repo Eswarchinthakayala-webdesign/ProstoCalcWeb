@@ -32,14 +32,12 @@ struct TreatmentTimelineView: View {
     @State private var selectedStatusForUpdate: TimelineStatus? = nil
     @State private var updateNote: String = ""
     @State private var showNoteEditor = false
-    @State private var selectedNote: String = ""
-    @State private var showDetailedNote = false
     @Environment(\.dismiss) var dismiss
     
     private var currentStatus: TimelineStatus {
         if let last = timelineHistory.last, let statStr = last["status"] as? String {
-             let mapped = statStr.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
-             return TimelineStatus.allCases.first(where: { $0.rawValue.uppercased() == mapped.uppercased() }) ?? .CONSULTATION_APPROVED
+            let mapped = statStr.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
+            return TimelineStatus.allCases.first(where: { $0.rawValue.uppercased() == mapped.uppercased() }) ?? .CONSULTATION_APPROVED
         }
         return .CONSULTATION_APPROVED
     }
@@ -47,59 +45,56 @@ struct TreatmentTimelineView: View {
     private var themeColor: Color { isDentist ? .teal : .blue }
 
     var body: some View {
-        ZStack {
-            DentalBackgroundView(animate: false, isDentist: isDentist)
-            
-            VStack(spacing: 0) {
-                // Core Content
-                if isLoading {
-                    ProgressView().tint(themeColor)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
+        NavigationStack {
+            ZStack {
+                // Background Layer
+                DentalBackgroundView(animate: true)
+                    .ignoresSafeArea()
+                
+                VStack(spacing: 0) {
+                    if isLoading {
+                        Spacer()
+                        ProgressView()
+                            .tint(themeColor)
+                            .scaleEffect(1.5)
+                        Spacer()
+                    } else {
+                        VStack(spacing: 0) {
+                            // Fixed Header
                             header
-                            
-                            ForEach(TimelineStatus.allCases, id: \.self) { status in
-                                timelineRow(status: status)
+                                
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    ForEach(TimelineStatus.allCases, id: \.self) { status in
+                                        timelineRow(status: status)
+                                    }
+                                }
+                                .padding(25)
                             }
                         }
-                        .padding(25)
+                    }
+                    
+                    if isDentist {
+                        dentistControls
                     }
                 }
+                .blur(radius: showNoteEditor ? 3 : 0)
                 
-                if isDentist {
-                    dentistControls
-                }
-            }
-            
-            // Custom Premium Dialog for Notes
-            if showNoteEditor {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-                    .transition(.opacity)
-                    .onTapGesture { withAnimation { showNoteEditor = false } }
-                
-                noteEditorDialog
-                    .transition(.scale.combined(with: .opacity))
-                    .zIndex(1)
-            }
-        }
-        .navigationTitle("Clinical Journey")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button(action: { dismiss() }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left")
-                        Text("BACK")
-                    }
-                    .font(.system(size: 10, weight: .black))
-                    .foregroundColor(themeColor)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 12)
-                    .background(themeColor.opacity(0.1))
-                    .clipShape(Capsule())
+                // Custom Premium Dialog Overlay
+                if showNoteEditor {
+                    Color.black.opacity(0.4)
+                        .ignoresSafeArea()
+                        .transition(.opacity)
+                        .onTapGesture {
+                            withAnimation { showNoteEditor = false }
+                        }
+                    
+                    noteEditorDialog
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.9).combined(with: .opacity),
+                            removal: .opacity
+                        ))
+                        .zIndex(1)
                 }
             }
         }
@@ -107,34 +102,50 @@ struct TreatmentTimelineView: View {
     }
     
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 0) {
             HStack {
-                Text("TREATMENT TIMELINE")
-                    .font(.system(size: 10, weight: .black))
-                    .tracking(2)
-                    .foregroundColor(themeColor)
+                // Back Button
+                BackButton {
+                    dismiss()
+                }
                 
                 Spacer()
                 
-                Image(systemName: isDentist ? "stethoscope" : "person.text.rectangle.fill")
-                    .font(.system(size: 12))
-                    .foregroundColor(themeColor.opacity(0.5))
-            }
+                // Centered Title Block
+                VStack(spacing: 6) {
             
-            Text("Clinical Logic Flow")
-                .font(.system(size: 26, weight: .black, design: .rounded))
-                .foregroundColor(.dentalDarkBlue)
+                    
+                    Text("Clinical Logic Flow")
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundColor(.primary)
+                }
+                .frame(maxWidth: .infinity)
+                
+                Spacer()
+                
+                // Role Icon
+                Image(systemName: isDentist ? "stethoscope" : "person.text.rectangle.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(themeColor.opacity(0.6))
+                    .frame(width: 44, height: 44)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
+            
+            Divider()
+                .opacity(0.08)
         }
-        .padding(.bottom, 40)
     }
-    
     private func timelineRow(status: TimelineStatus) -> some View {
-        let entry = timelineHistory.first(where: { ($0["status"] as? String ?? "") == status.rawValue.uppercased().replacingOccurrences(of: " ", with: "_") })
+        let entry = timelineHistory.first(where: {
+            ($0["status"] as? String ?? "") == status.rawValue.uppercased().replacingOccurrences(of: " ", with: "_")
+        })
         let isReached = entry != nil
         let isCurrent = currentStatus == status
         
         return HStack(alignment: .top, spacing: 24) {
-            // Icon & Professional Line
+            // Icon & Timeline Line
             VStack(spacing: 0) {
                 ZStack {
                     Circle()
@@ -144,28 +155,31 @@ struct TreatmentTimelineView: View {
                     
                     Image(systemName: status.icon)
                         .font(.system(size: 18, weight: .black))
-                        .foregroundColor(isReached ? .white : .gray.opacity(0.3))
-                        .opacity(isReached && !isCurrent ? 0.6 : 1.0)
-                        // If isReached but not current, we might want it filled with white if background matches
-                        // Let's refine the icon color logic
-                        .foregroundColor(isReached ? (isCurrent ? .white : themeColor) : .gray.opacity(0.3))
+                        .foregroundColor(isCurrent ? .white : (isReached ? themeColor : .gray.opacity(0.3)))
                 }
                 
                 if status != TimelineStatus.allCases.last {
                     Rectangle()
-                        .fill(LinearGradient(colors: [isReached ? themeColor.opacity(0.5) : Color.gray.opacity(0.1), isReached ? themeColor.opacity(0.1) : Color.gray.opacity(0.05)], startPoint: .top, endPoint: .bottom))
+                        .fill(LinearGradient(
+                            colors: [
+                                isReached ? themeColor.opacity(0.5) : Color.gray.opacity(0.1),
+                                isReached ? themeColor.opacity(0.1) : Color.gray.opacity(0.05)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ))
                         .frame(width: 2, height: 80)
                 }
             }
             
-            // Refined Content Card
+            // Content Card
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(status.rawValue.uppercased())
                             .font(.system(size: 14, weight: .black))
                             .tracking(1)
-                            .foregroundColor(isReached ? .dentalDarkBlue : .gray.opacity(0.4))
+                            .foregroundColor(isReached ? .primary : .gray.opacity(0.4))
                         
                         if isCurrent {
                             Text("ACTIVE PHASE")
@@ -189,7 +203,6 @@ struct TreatmentTimelineView: View {
                 
                 if let e = entry {
                     VStack(alignment: .leading, spacing: 12) {
-                        // Date & Time Display
                         HStack(spacing: 8) {
                             Label(formatDateOnly(e["updated_at"] as? String ?? ""), systemImage: "calendar")
                             Divider().frame(height: 10)
@@ -212,7 +225,7 @@ struct TreatmentTimelineView: View {
                                 Text(note)
                                     .font(.system(size: 13, weight: .medium, design: .rounded))
                                     .lineSpacing(4)
-                                    .foregroundColor(.dentalDarkBlue.opacity(0.8))
+                                    .foregroundColor(.primary.opacity(0.8))
                                     .padding(14)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(Color.white.opacity(0.6))
@@ -229,8 +242,6 @@ struct TreatmentTimelineView: View {
             }
             .padding(.top, 4)
             .padding(.bottom, 30)
-            
-            Spacer()
         }
     }
     
@@ -262,11 +273,11 @@ struct TreatmentTimelineView: View {
                 }
             }
             .padding(20)
-            .background(.ultraThinMaterial)
+        
         }
         .confirmationDialog("Update Treatment Stage", isPresented: $showStatusPicker, titleVisibility: .visible) {
             ForEach(TimelineStatus.allCases.filter { $0 != currentStatus }, id: \.self) { status in
-                Button(status.rawValue) { 
+                Button(status.rawValue) {
                     selectedStatusForUpdate = status
                     updateNote = ""
                     withAnimation { showNoteEditor = true }
@@ -277,7 +288,6 @@ struct TreatmentTimelineView: View {
     
     private var noteEditorDialog: some View {
         VStack(spacing: 25) {
-            // Header
             VStack(spacing: 12) {
                 ZStack {
                     Circle()
@@ -341,11 +351,13 @@ struct TreatmentTimelineView: View {
             }
         }
         .padding(30)
-        .background(Color.white)
+        .background(Color(UIColor.systemBackground))
         .cornerRadius(32)
         .padding(.horizontal, 30)
         .shadow(color: .black.opacity(0.15), radius: 30, y: 20)
     }
+    
+    // MARK: - Helpers & API Logic
     
     private func loadTimeline() {
         APIService.getTimeline(requestId: requestId) { result in
@@ -367,73 +379,30 @@ struct TreatmentTimelineView: View {
         }
     }
     
-    private func formatDate(_ iso: String) -> String {
+    private func parseDate(_ iso: String) -> Date? {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        if let date = formatter.date(from: iso) { return date }
         
-        var date: Date? = formatter.date(from: iso)
+        let isoFormatter = ISO8601DateFormatter()
+        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = isoFormatter.date(from: iso) { return date }
         
-        if date == nil {
-            let isoFormatter = ISO8601DateFormatter()
-            isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            date = isoFormatter.date(from: iso)
-            if date == nil {
-                isoFormatter.formatOptions = [.withInternetDateTime]
-                date = isoFormatter.date(from: iso)
-            }
-        }
-        
-        if let actualDate = date {
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .short
-            return formatter.string(from: actualDate).uppercased()
-        }
-        return iso
+        isoFormatter.formatOptions = [.withInternetDateTime]
+        return isoFormatter.date(from: iso)
     }
-    
+
     private func formatDateOnly(_ iso: String) -> String {
+        guard let date = parseDate(iso) else { return iso }
         let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        
-        var date: Date? = formatter.date(from: iso)
-        
-        if date == nil {
-            let isoFormatter = ISO8601DateFormatter()
-            isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            date = isoFormatter.date(from: iso)
-            if date == nil {
-                isoFormatter.formatOptions = [.withInternetDateTime]
-                date = isoFormatter.date(from: iso)
-            }
-        }
-        
-        if let actualDate = date {
-            formatter.dateFormat = "MMM d, yyyy"
-            return formatter.string(from: actualDate).uppercased()
-        }
-        return iso
+        formatter.dateFormat = "MMM d, yyyy"
+        return formatter.string(from: date).uppercased()
     }
     
     private func formatTimeOnly(_ iso: String) -> String {
+        guard let date = parseDate(iso) else { return iso }
         let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        
-        var date: Date? = formatter.date(from: iso)
-        
-        if date == nil {
-            let isoFormatter = ISO8601DateFormatter()
-            isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            date = isoFormatter.date(from: iso)
-            if date == nil {
-                isoFormatter.formatOptions = [.withInternetDateTime]
-                date = isoFormatter.date(from: iso)
-            }
-        }
-        
-        if let actualDate = date {
-            formatter.dateFormat = "h:mm a"
-            return formatter.string(from: actualDate).uppercased()
-        }
-        return iso
+        formatter.dateFormat = "h:mm a"
+        return formatter.string(from: date).uppercased()
     }
 }

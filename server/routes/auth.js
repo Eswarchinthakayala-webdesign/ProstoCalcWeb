@@ -1,71 +1,83 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const db = require('../db');
+const { sendOTP } = require('../utils/mailer');
 
-// Login Patient
+const JWT_SECRET = process.env.JWT_SECRET || 'prostocalc_dev_secret_2026';
+
+// Login Patient.
 router.post('/login_patient', async (req, res) => {
     const { email, password } = req.body;
-    if (!email || !password) {
-        return res.json({ status: 'error', message: 'Incomplete credentials.' });
-    }
+    if (!email || !password) return res.json({ status: 'error', message: 'Credentials required.' });
 
     const normalizedEmail = email.toLowerCase().trim();
 
     try {
-        const [rows] = await db.execute('SELECT id, full_name, password_hash FROM patients WHERE email = ?', [normalizedEmail]);
-        if (rows.length > 0) {
-            const user = rows[0];
-            const isMatch = await bcrypt.compare(password, user.password_hash);
-            if (isMatch) {
-                res.json({
-                    status: 'success',
-                    message: 'Authentication successful.',
-                    user: { id: user.id, full_name: user.full_name, email: normalizedEmail, role: 'patient' }
-                });
-            } else {
-                res.json({ status: 'error', message: 'Incorrect password. Please try again.' });
-            }
-        } else {
-            res.json({ status: 'error', message: 'No account found with this email.' });
-        }
+        const [rows] = await db.execute('SELECT id, full_name, password_hash, is_verified FROM patients WHERE email = ?', [normalizedEmail]);
+        if (rows.length === 0) return res.json({ status: 'error', message: 'Account not found.' });
+
+        const user = rows[0];
+        const isMatch = await bcrypt.compare(password, user.password_hash);
+        if (!isMatch) return res.json({ status: 'error', message: 'Invalid credentials.' });
+
+        // Generate Login OTP
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const expires_at = Date.now() + 5 * 60 * 1000; // 5 mins
+
+        await db.execute('DELETE FROM password_resets WHERE email = ? AND role = ? AND type = ?', [normalizedEmail, 'patient', 'login']);
+        await db.execute('INSERT INTO password_resets (email, otp, role, expires_at, type) VALUES (?, ?, ?, ?, ?)', [normalizedEmail, otp, 'patient', expires_at, 'login']);
+
+        await sendOTP(normalizedEmail, otp, 'patient');
+
+        res.json({ 
+            status: '2fa_required', 
+            message: 'OTP sent to your email. Please verify to continue.',
+            email: normalizedEmail,
+            role: 'patient'
+        });
     } catch (err) {
-        res.json({ status: 'error', message: `Database error: ${err.message}` });
+        res.json({ status: 'error', message: err.message });
     }
 });
 
-// Login Dentist
+// Login Dentist.
 router.post('/login_dentist', async (req, res) => {
     const { email, password } = req.body;
-    if (!email || !password) {
-        return res.json({ status: 'error', message: 'Incomplete credentials.' });
-    }
+    if (!email || !password) return res.json({ status: 'error', message: 'Credentials required.' });
 
     const normalizedEmail = email.toLowerCase().trim();
 
     try {
-        const [rows] = await db.execute('SELECT id, full_name, password_hash FROM dentists WHERE email = ?', [normalizedEmail]);
-        if (rows.length > 0) {
-            const user = rows[0];
-            const isMatch = await bcrypt.compare(password, user.password_hash);
-            if (isMatch) {
-                res.json({
-                    status: 'success',
-                    message: 'Authentication successful.',
-                    user: { id: user.id, full_name: user.full_name, email: normalizedEmail, role: 'dentist' }
-                });
-            } else {
-                res.json({ status: 'error', message: 'Incorrect password. Please try again.' });
-            }
-        } else {
-            res.json({ status: 'error', message: 'No account found with this email.' });
-        }
+        const [rows] = await db.execute('SELECT id, full_name, password_hash, is_verified FROM dentists WHERE email = ?', [normalizedEmail]);
+        if (rows.length === 0) return res.json({ status: 'error', message: 'Clinician account not found.' });
+
+        const user = rows[0];
+        const isMatch = await bcrypt.compare(password, user.password_hash);
+        if (!isMatch) return res.json({ status: 'error', message: 'Invalid credentials.' });
+
+        // Generate Login OTP
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const expires_at = Date.now() + 5 * 60 * 1000;
+
+        await db.execute('DELETE FROM password_resets WHERE email = ? AND role = ? AND type = ?', [normalizedEmail, 'dentist', 'login']);
+        await db.execute('INSERT INTO password_resets (email, otp, role, expires_at, type) VALUES (?, ?, ?, ?, ?)', [normalizedEmail, otp, 'dentist', expires_at, 'login']);
+
+        await sendOTP(normalizedEmail, otp, 'dentist');
+
+        res.json({ 
+            status: '2fa_required', 
+            message: 'Verification code sent to your clinical email.',
+            email: normalizedEmail,
+            role: 'dentist'
+        });
     } catch (err) {
-        res.json({ status: 'error', message: `Database error: ${err.message}` });
+        res.json({ status: 'error', message: err.message });
     }
 });
 
-// Signup Patient
+// Signup Patient. //postman checked
 router.post('/signup_patient', async (req, res) => {
     const { full_name, email, password } = req.body;
     if (!full_name || !email || !password) {
@@ -81,14 +93,14 @@ router.post('/signup_patient', async (req, res) => {
             return res.json({ status: 'error', message: 'This email address is already associated with an account. Please sign in.' });
         }
 
-        await db.execute('INSERT INTO patients (full_name, email, password_hash) VALUES (?, ?, ?)', [full_name, normalizedEmail, passwordHash]);
+        await db.execute('INSERT INTO patients (full_name, email, phone, password_hash) VALUES (?, ?, ?, ?)', [full_name, normalizedEmail, req.body.phone || null, passwordHash]);
         res.json({ status: 'success', message: 'Profile created successfully. You may now log in.' });
     } catch (err) {
         res.json({ status: 'error', message: `Database error: ${err.message}` });
     }
 });
 
-// Signup Dentist
+// Signup Dentist  //psotman checked
 router.post('/signup_dentist', async (req, res) => {
     const { full_name, email, password } = req.body;
     if (!full_name || !email || !password) {
@@ -104,10 +116,64 @@ router.post('/signup_dentist', async (req, res) => {
             return res.json({ status: 'error', message: 'This email address is already associated with an account. Please sign in.' });
         }
 
-        await db.execute('INSERT INTO dentists (full_name, email, password_hash) VALUES (?, ?, ?)', [full_name, normalizedEmail, passwordHash]);
-        res.json({ status: 'success', message: 'Profile created successfully. You may now log in.' });
+        await db.execute('INSERT INTO dentists (full_name, email, license_number, phone, password_hash) VALUES (?, ?, ?, ?, ?)', [full_name, normalizedEmail, req.body.license_number || null, req.body.phone || null, passwordHash]);
+        
+        // Auto-send verification OTP for new clinicians? (Optional, let's keep it simple for now)
+        res.json({ status: 'success', message: 'Registration complete. Please sign in to verify your identity.' });
     } catch (err) {
         res.json({ status: 'error', message: `Database error: ${err.message}` });
+    }
+});
+
+// Verify Login / 2FA
+router.post('/login_verify', async (req, res) => {
+    const { email, role, otp } = req.body;
+    console.log('Login Verify attempt:', { email, role, otp });
+    if (!email || !role || !otp) return res.json({ status: 'error', message: 'Missing data.' });
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const table = role === 'dentist' ? 'dentists' : 'patients';
+
+    try {
+        const [rows] = await db.execute('SELECT * FROM password_resets WHERE email = ? AND role = ? AND otp = ? AND type = ?', [normalizedEmail, role, otp, 'login']);
+        console.log('OTP Lookup result:', rows);
+        
+        if (rows.length === 0) return res.json({ status: 'error', message: 'Invalid or expired code.' });
+
+        const expiresAt = Number(rows[0].expires_at);
+        console.log('OTP Expiry check:', { expiresAt, now: Date.now() });
+        if (expiresAt <= Date.now()) return res.json({ status: 'error', message: 'Code expired. Please login again.' });
+
+        // Verified! Fetch User
+        const [users] = await db.execute(`SELECT id, full_name, email FROM ${table} WHERE email = ?`, [normalizedEmail]);
+        console.log('User Fetch result:', users);
+        if (users.length === 0) return res.json({ status: 'error', message: 'System error: User lost.' });
+
+        const user = users[0];
+        
+        // Set verified if not already
+        await db.execute(`UPDATE ${table} SET is_verified = 1 WHERE id = ?`, [user.id]);
+        await db.execute('DELETE FROM password_resets WHERE email = ? AND role = ? AND type = ?', [normalizedEmail, role, 'login']);
+
+        // Generate JWT
+        console.log('Generating JWT for:', { id: user.id, role });
+        const token = jwt.sign(
+            { id: user.id, email: user.email, role },
+            JWT_SECRET,
+            { expiresIn: '24h' }
+        );
+        console.log('JWT generated successfully.');
+
+        res.json({
+            status: 'success',
+            message: 'Securely authenticated.',
+            token,
+            user: { ...user, role }
+        });
+
+    } catch (err) {
+        console.error('VERIFY_ERROR:', err);
+        res.json({ status: 'error', message: err.message });
     }
 });
 
@@ -129,7 +195,12 @@ router.post('/forgot_password', async (req, res) => {
         await db.execute('DELETE FROM password_resets WHERE email = ? AND role = ?', [normalizedEmail, role]);
         await db.execute('INSERT INTO password_resets (email, otp, role, expires_at) VALUES (?, ?, ?, ?)', [normalizedEmail, otp, role, expires_at]);
 
-        res.json({ status: 'success', message: 'OTP sent successfully.', otp });
+        const mailRes = await sendOTP(normalizedEmail, otp, role);
+        if (mailRes.success) {
+            res.json({ status: 'success', message: 'OTP sent to your clinical email address.' });
+        } else {
+            res.json({ status: 'error', message: `Failed to send email: ${mailRes.error}` });
+        }
     } catch (err) {
         res.json({ status: 'error', message: err.message });
     }
@@ -201,7 +272,7 @@ router.post('/save_patient_location', async (req, res) => {
     }
 
     try {
-        const [existing] = await db.execute('SELECT patient_id FROM patient_locations WHERE patient_id = ?', [patient_id]);
+        const [existing] = await db.execute('SELECT id FROM patient_locations WHERE patient_id = ?', [patient_id]);
         if (existing.length > 0) {
             await db.execute(`
                 UPDATE patient_locations SET 
@@ -271,7 +342,7 @@ router.post('/save_patient_profile', async (req, res) => {
 
 // Save Patient Full Profile (Clinical + Location)
 router.post('/save_patient_full_profile', async (req, res) => {
-    const { patient_id, age, gender, medical_history, latitude, longitude, street_address, city, district, state, postal_code, country } = req.body;
+    const { patient_id, age, gender, medical_history, latitude, longitude, street_address, city, state, postal_code, country } = req.body;
     if (!patient_id) return res.json({ status: 'error', message: 'Missing patient ID.' });
 
     const conn = await db.getConnection();
@@ -288,19 +359,19 @@ router.post('/save_patient_full_profile', async (req, res) => {
 
         // 2. Location
         if (latitude !== undefined && longitude !== undefined) {
-            const [existingLoc] = await conn.execute('SELECT patient_id FROM patient_locations WHERE patient_id = ?', [patient_id]);
+            const [existingLoc] = await conn.execute('SELECT id FROM patient_locations WHERE patient_id = ?', [patient_id]);
             if (existingLoc.length > 0) {
                 await conn.execute(`
                     UPDATE patient_locations SET 
-                    latitude = ?, longitude = ?, street_address = ?, city = ?, district = ?, state = ?, postal_code = ?, country = ?
+                    latitude = ?, longitude = ?, street_address = ?, city = ?, state = ?, postal_code = ?, country = ?
                     WHERE patient_id = ?
-                `, [latitude, longitude, street_address || null, city || null, district || null, state || null, postal_code || null, country || null, patient_id]);
+                `, [latitude, longitude, street_address || null, city || null, state || null, postal_code || null, country || null, patient_id]);
             } else {
                 await conn.execute(`
                     INSERT INTO patient_locations 
-                    (patient_id, latitude, longitude, street_address, city, district, state, postal_code, country) 
+                    (patient_id, latitude, longitude, street_address, city, state, postal_code, country) 
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [patient_id, latitude, longitude, street_address || null, city || null, district || null, state || null, postal_code || null, country || null]);
+                `, [patient_id, latitude, longitude, street_address || null, city || null, state || null, postal_code || null, country || null]);
             }
             await conn.execute('UPDATE patients SET latitude = ?, longitude = ? WHERE id = ?', [latitude, longitude, patient_id]);
         }

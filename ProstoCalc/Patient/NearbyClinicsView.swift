@@ -36,7 +36,7 @@ struct ClinicRadarView: View {
                         Button(action: { onBack?() ?? dismiss() }) {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(.dentalDarkBlue)
+                                .foregroundColor(.teal)
                                 .frame(width: 44, height: 44)
                                 .background(Circle().fill(Color.white.opacity(0.8)))
                         }
@@ -55,10 +55,12 @@ struct ClinicRadarView: View {
                     
                     Button(action: { viewModel.fetchClinics() }) {
                         ZStack {
-                            Circle().fill(Color.white.opacity(0.8)).frame(width: 44, height: 44)
+                            Circle()
+                                .fill(Color.white.opacity(0.8))
+                                .frame(width: 44, height: 44)
                             Image(systemName: "arrow.triangle.2.circlepath")
                                 .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(.blue)
+                                .foregroundColor(.teal)
                                 .rotationEffect(.degrees(viewModel.isLoading ? 360 : 0))
                                 .animation(viewModel.isLoading ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: viewModel.isLoading)
                         }

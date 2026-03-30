@@ -1,411 +1,552 @@
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { 
-  Bell, 
-  MapPin, 
-  Activity, 
-  Calendar, 
-  Sparkles, 
-  LayoutDashboard,
-  ClipboardList,
-  History,
-  Home,
-  User,
-  ShieldCheck,
-  ChevronRight,
-  LineChart,
-  BookOpen,
-  CalendarDays,
-  Dumbbell,
-  LogOut,
-  Settings,
-  Stethoscope,
-  Clock,
-  Briefcase,
-  FileSearch,
-  ArrowUpRight
+import { motion } from 'framer-motion'
+import {
+  Activity, Calendar, ClipboardList, History,
+  ShieldCheck, ChevronRight, CalendarDays, Stethoscope,
+  Clock, ArrowUpRight, MessageSquare, Flame, Zap, Brain,
+  CheckCircle, Sun, Moon
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import api from '@/services/api'
-import BackgroundOrbs from '@/components/BackgroundOrbs'
 import { useAuth } from '@/context/AuthContext'
 import { useNavigate } from 'react-router-dom'
+import NotificationBell from '@/components/NotificationBell'
+import PatientSidebar, { PatientSidebarTrigger } from '@/components/PatientSidebar'
+import UniversalLoader from '@/components/UniversalLoader'
+import { useSidebar } from '@/context/SidebarContext'
+import { useHealthTrackers } from '@/hooks/useHealthTrackers'
+import { cn } from '@/lib/utils'
+import { useTheme } from '@/context/ThemeContext'
 
-const WebSidebarItem = ({ icon: Icon, label, active, onClick, color = 'blue' }) => (
-  <button
-    onClick={onClick}
-    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group ${
-      active 
-        ? `bg-${color}-600 text-white shadow-lg shadow-${color}-600/20` 
-        : 'text-slate-500 hover:bg-slate-100'
-    }`}
-  >
-    <Icon className={`w-5 h-5 ${active ? 'text-white' : `text-slate-400 group-hover:text-${color}-600`}`} />
-    <span className="font-semibold text-sm">{label}</span>
-  </button>
-)
+/* ─── StatCard ───────────────────────────────────────────────────────────────── */
+const StatCard = ({ title, value, subtext, icon: Icon, accent, onClick }) => {
+  const A = {
+    blue:   { bg: 'bg-blue-50/50 dark:bg-blue-900/20',   text: 'text-blue-600 dark:text-blue-400',   border: 'border-blue-100 dark:border-blue-900/50',   bar: 'bg-blue-600',   glow: 'shadow-blue-200/50 dark:shadow-blue-900/20' },
+    amber:  { bg: 'bg-amber-50/50 dark:bg-amber-900/20',  text: 'text-amber-600 dark:text-amber-400',  border: 'border-amber-100 dark:border-amber-900/50',  bar: 'bg-amber-600',  glow: 'shadow-amber-200/50 dark:shadow-amber-900/20' },
+    indigo: { bg: 'bg-indigo-50/50 dark:bg-indigo-900/20', text: 'text-indigo-600 dark:text-indigo-400', border: 'border-indigo-100 dark:border-indigo-900/50', bar: 'bg-indigo-600', glow: 'shadow-indigo-200/50 dark:shadow-indigo-900/20' },
+    green:  { bg: 'bg-emerald-50/50 dark:bg-emerald-900/20', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-100 dark:border-emerald-900/50', bar: 'bg-emerald-600', glow: 'shadow-emerald-200/50 dark:shadow-emerald-900/20' },
+  }
+  const t = A[accent] || A.blue
+  return (
+    <div onClick={onClick} className={cn(
+      'bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 relative overflow-hidden transition-all duration-300 group',
+      t.glow, 'hover:shadow-2xl hover:-translate-y-1',
+      onClick && 'cursor-pointer'
+    )}>
+      <div className={`absolute top-0 left-0 right-0 h-[4px] ${t.bar}`} />
+      <div className="flex items-start justify-between mb-5">
+        <div className={`w-12 h-12 rounded-xl ${t.bg} ${t.text} flex items-center justify-center ${t.border} border-2 shadow-sm group-hover:scale-110 transition-transform`}>
+          <Icon className="w-6 h-6" />
+        </div>
+      </div>
+      <h3 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none mb-1">{value}</h3>
+      <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.15em] mb-4">{title}</p>
+      <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <span className={`w-1.5 h-1.5 rounded-full ${t.bar} opacity-50`} />{subtext}
+          </span>
+          {onClick && <ChevronRight className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:translate-x-0.5 transition-transform" />}
+        </p>
+      </div>
+    </div>
+  )
+}
 
+/* ─── Card header ────────────────────────────────────────────────────────────── */
+const CardHeader = ({ icon: Icon, label, action, accent = 'blue' }) => {
+  const C = { blue: 'text-blue-500', indigo: 'text-indigo-500', amber: 'text-amber-500', slate: 'text-slate-400' }
+  return (
+    <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/40 dark:bg-slate-800/20">
+      <div className="flex items-center gap-2">
+        <Icon className={`w-3.5 h-3.5 ${C[accent] || C.blue}`} />
+        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-[0.18em]">{label}</span>
+      </div>
+      {action}
+    </div>
+  )
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   MAIN
+══════════════════════════════════════════════════════════════════════════════ */
 const PatientDashboard = () => {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
+  const { user }        = useAuth()
+  const navigate        = useNavigate()
+  const { isCollapsed } = useSidebar()
+  const { habitAnalytics, exerciseProgress, exerciseSettings, isLoading: trackersLoading } = useHealthTrackers()
+  const { theme, toggleTheme } = useTheme()
+
+  const [isLoading,   setIsLoading]   = useState(true)
   const [medicalData, setMedicalData] = useState({
-    appointments: [],
-    streak: null,
-    activePlan: null,
-    careTeam: []
+    appointments: [], streak: null, activePlan: null,
+    careTeam: [], medications: [], habitStats: null,
+    summary: { total_requests: 0, active_plans: 0, upcoming_appointments: 0, care_team_count: 0 },
+    chartData: []
   })
-  const [isLoading, setIsLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState('Overview')
 
   useEffect(() => {
-    const fetchPatientData = async () => {
+    const fetchData = async () => {
       try {
         setIsLoading(true)
-        
-        // 1. Fetch Appointments & Requests
-        const appointmentsRes = await api.get(`/get_consultation_requests?role=PATIENT&id=${user.id}`)
-        const allRequests = appointmentsRes.data?.data || []
-        const upcoming = allRequests.filter(r => r.status === 'APPROVED' || r.status === 'PENDING')
-        
-        // 2. Fetch Streak Analytics
-        const streakRes = await api.get(`/get_streak_analytics?patient_id=${user.id}`)
+        const apptRes    = await api.get(`/get_consultation_requests?role=PATIENT&id=${user.id}`)
+        const allReqs    = apptRes.data?.data || []
+        const upcoming   = allReqs.filter(r => r.status === 'APPROVED' || r.status === 'PENDING')
+        const streakRes  = await api.get(`/web/get_streak_analytics?patient_id=${user.id}`)
         const streakData = streakRes.data?.data || {}
+        const medRes     = await api.get(`/web/get_medications?patient_id=${user.id}`)
+        const meds       = medRes.data?.data || []
 
-        // 3. Get progress from the latest active plan
+        const activePlans   = allReqs.filter(r => r.status === 'APPROVED' || r.status === 'IN_PROGRESS').length
+        const upcomingCount = upcoming.filter(r => r.status === 'APPROVED' && r.scheduled_date && new Date(r.scheduled_date) >= new Date().setHours(0,0,0,0)).length
+        const careSet       = new Set(); allReqs.forEach(r => r.dentist_id && careSet.add(r.dentist_id))
+
         let activePlan = null
-        if (allRequests.length > 0) {
-            const latestRequest = allRequests[0]
-            const planRes = await api.get(`/get_treatment_plan?request_id=${latestRequest.id}`)
-            if (planRes.data?.status === 'success') {
-                activePlan = planRes.data.data
-            }
+        if (allReqs.length > 0) {
+          const latest = allReqs.find(r => r.status === 'APPROVED' || r.status === 'IN_PROGRESS') || allReqs[0]
+          const planRes = await api.get(`/web/get_treatment_plan?request_id=${latest.id}`)
+          if (planRes.data?.status === 'success') activePlan = planRes.data.data
         }
 
-        // 4. Build Care Team (Uniq dentists from requests)
-        const dentists = []
         const seen = new Set()
-        allRequests.forEach(r => {
-            if (r.dentist_id && !seen.has(r.dentist_id)) {
-                seen.add(r.dentist_id)
-                dentists.push({
-                    id: r.dentist_id,
-                    name: r.dentist_name,
-                    clinic: r.clinic_name,
-                    role: 'Primary Surgeon'
-                })
-            }
+        const dentists = []
+        allReqs.forEach(r => {
+          if (r.dentist_id && !seen.has(r.dentist_id)) {
+            seen.add(r.dentist_id)
+            dentists.push({ id: r.dentist_id, name: r.dentist_name, clinic: r.clinic_name })
+          }
         })
 
         setMedicalData({
-          appointments: upcoming,
-          streak: streakData,
-          activePlan: activePlan,
-          careTeam: dentists
+          summary: { total_requests: allReqs.length, active_plans: activePlans, upcoming_appointments: upcomingCount, care_team_count: careSet.size },
+          appointments: upcoming, 
+          streak: streakData, 
+          activePlan,
+          careTeam: dentists, 
+          medications: meds.slice(0, 3), 
+          habitStats: streakData,
+          chartData: [
+            { name: 'Req', value: allReqs.length },
+            { name: 'Apr', value: allReqs.filter(r => r.status === 'APPROVED').length },
+            { name: 'Pen', value: allReqs.filter(r => r.status === 'PENDING').length },
+            { name: 'Com', value: allReqs.filter(r => r.status === 'COMPLETED').length },
+          ]
         })
-
-      } catch (error) {
-        console.error("Patient Dashboard Error:", error)
-        toast.error("Failed to sync your medical portal")
-      } finally {
-        setIsLoading(false)
-      }
+      } catch (err) {
+        console.error(err); toast.error('Failed to load dashboard')
+      } finally { setIsLoading(false) }
     }
-
-    if (user?.id) fetchPatientData()
+    if (user?.id) fetchData()
   }, [user?.id])
 
-  // Progress Calculation Helper
   const getProgress = () => {
-    if (!medicalData.activePlan) return 0
-    const status = medicalData.activePlan.visit_status
-    if (status === 'visited' || status === 'COMPLETED') return 100
-    if (status === 'in_progress') return 60
-    if (status === 'arrived') return 30
-    return 15 // Initial
+    let therapyScore = 0
+    let factors = 0
+
+    // Factor 1: Exercise Progress (50% weight)
+    if (exerciseSettings) {
+      const goal = exerciseSettings.daily_goal_minutes || 15
+      const current = exerciseProgress?.total_minutes_today || 0
+      therapyScore += Math.min(100, (current / goal) * 100) * 0.5
+      factors += 0.5
+    }
+
+    // Factor 2: Medication Adherence (50% weight)
+    if (medicalData.medications && medicalData.medications.length > 0) {
+      const total = medicalData.medications.length
+      const taken = medicalData.medications.filter(m => m.status === 'taken').length
+      therapyScore += (taken / total) * 100 * 0.5
+      factors += 0.5
+    }
+
+    // If therapy factors exist, return weighted average
+    if (factors > 0) return Math.round(therapyScore)
+
+    // Fallback: Treatment Stage Progress
+    const s = medicalData.activePlan?.visit_status
+    if (!medicalData.activePlan) return 15
+    if (s === 'visited' || s === 'COMPLETED') return 100
+    if (s === 'in_progress') return 65
+    if (s === 'arrived') return 35
+    return 20
   }
 
+  if (isLoading || trackersLoading) return <UniversalLoader text="Loading dashboard…" />
+
+  const progress = getProgress()
+
   return (
-    <div className="flex min-h-screen bg-slate-50 font-sans selection:bg-blue-100">
-      <BackgroundOrbs />
-      
-      {/* Sidebar */}
-      <aside className="w-64 bg-white border-r border-slate-200 hidden lg:flex flex-col fixed inset-y-0 z-50 p-6">
-        <div className="flex items-center gap-2.5 mb-10 px-2 cursor-pointer" onClick={() => navigate('/dashboard/patient')}>
-          <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20">
-            <Activity className="w-5 h-5 text-white" />
-          </div>
-          <span className="text-xl font-black text-slate-900 tracking-tight">Prosto<span className="text-blue-600">Calc</span></span>
-        </div>
+    <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden transition-colors duration-300">
+      <PatientSidebar />
 
-        <nav className="flex-1 space-y-2">
-          <WebSidebarItem icon={LayoutDashboard} label="Overview" active={activeTab === 'Overview'} onClick={() => navigate('/dashboard/patient')} />
-          <WebSidebarItem icon={Briefcase} label="Medical Journey" active={activeTab === 'Journey'} onClick={() => navigate('/patient/journey')} />
-          <WebSidebarItem icon={FileSearch} label="Clinic Radar" active={activeTab === 'Radar'} onClick={() => navigate('/patient/radar')} />
-          <WebSidebarItem icon={CalendarDays} label="Medication" active={activeTab === 'Medication'} onClick={() => navigate('/patient/medication')} />
-          <WebSidebarItem icon={Dumbbell} label="Therapy Plan" active={activeTab === 'Therapy'} onClick={() => navigate('/patient/therapy')} />
-          <WebSidebarItem icon={LineChart} label="Health Trackers" active={activeTab === 'Trackers'} onClick={() => navigate('/patient/trackers')} />
-          <WebSidebarItem icon={BookOpen} label="Learning Hub" active={activeTab === 'Hub'} onClick={() => navigate('/patient/hub')} />
-        </nav>
+      <main className={cn(
+        'flex-1 transition-all duration-300',
+        isCollapsed ? 'xl:ml-[100px]' : 'xl:ml-[300px]',
+        'flex flex-col h-screen relative z-10 min-w-0 overflow-hidden'
+      )}>
+        {/* Dot grid */}
+        <div className="absolute inset-0 pointer-events-none opacity-30 dark:opacity-10"
+          style={{ backgroundImage: `radial-gradient(${theme === 'dark' ? '#334155' : '#e2e8f0'} 1.5px, transparent 1.5px)`, backgroundSize: '24px 24px' }} />
 
-        <div className="pt-6 border-t border-slate-100 space-y-2">
-          <WebSidebarItem icon={User} label="Clinical Profile" onClick={() => navigate('/patient/profile')} />
-          <WebSidebarItem icon={Settings} label="Portal Settings" onClick={() => {}} />
-          <button 
-            onClick={logout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-500 hover:bg-red-50 transition-all font-semibold text-sm"
-          >
-            <LogOut className="w-5 h-5" />
-            Sign Out
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 lg:ml-64 p-8 relative z-10 w-full">
-        {/* Top Header */}
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-          <div>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Personal Care Portal</h1>
-            <p className="text-slate-500 font-medium text-sm mt-1">Monitoring your clinical protocol & treatment progress</p>
-          </div>
-
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-4 border-r border-slate-200 pr-6 mr-2">
-               <div className="text-right hidden sm:block">
-                  <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Clinical Status</p>
-                  <p className="text-sm font-black text-green-600 flex items-center justify-end gap-1.5 leading-none">
-                    <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                    Protocol Active
+        {/* ══ HEADER ════════════════════════════════════════════════════════ */}
+        <header className="sticky top-0 z-[100] bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 shrink-0">
+          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="h-14 sm:h-16 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <PatientSidebarTrigger />
+                <div className="min-w-0">
+                  <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight leading-none">Dashboard</h1>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium mt-0.5 hidden sm:flex items-center gap-2">
+                    <span className="text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1">
+                      <img src="/logo.svg" alt="" className="w-3 h-3 object-contain" /> Patient Portal
+                    </span>
+                    <span className="text-slate-300 dark:text-slate-700">·</span>
+                    <span>{new Date().toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}</span>
                   </p>
-               </div>
-               <button className="w-11 h-11 bg-white border border-slate-200 rounded-xl flex items-center justify-center text-slate-500 hover:border-blue-300 transition-all relative">
-                <Bell className="w-5 h-5" />
-                <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white" />
-              </button>
-            </div>
-            
-            <div className="flex items-center gap-3">
-               <div className="text-right hidden sm:block">
-                  <p className="text-sm font-black text-slate-900 leading-none">{user?.full_name?.split(' ')[0]}</p>
-                  <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mt-1">Verified Patient</p>
-               </div>
-               <div className="w-11 h-11 bg-gradient-to-br from-blue-600 to-cyan-500 rounded-full shadow-lg border-2 border-white flex items-center justify-center text-white font-black">
-                {user?.full_name?.charAt(0)}
-               </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition-colors">
+                  <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Systems optimal</span>
+                </div>
+                <NotificationBell color="blue" />
+                <div
+                  onClick={() => navigate('/patient/profile')}
+                  className="hidden sm:flex items-center gap-2.5 pl-1 pr-2 sm:pr-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-200 dark:hover:border-blue-800 hover:bg-blue-50/30 transition-all cursor-pointer"
+                >
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white text-xs font-bold shadow-sm">
+                    {user?.full_name?.charAt(0)}
+                  </div>
+                  <div className="text-left hidden sm:block">
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-none">{user?.full_name?.split(' ')[0]}</p>
+                    <p className="text-[9px] font-medium text-blue-600 dark:text-blue-400 mt-0.5">Patient</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </header>
 
-        <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
-            
-            {/* Left Column: Progress & Journey */}
-            <div className="xl:col-span-3 space-y-8">
-                
-                {/* Hero Status Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm col-span-1 md:col-span-2 relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-full -mr-16 -mt-16 blur-3xl group-hover:bg-blue-500/10 transition-all duration-700" />
-                        <div className="relative z-10 flex flex-col h-full">
-                            <div className="flex items-center justify-between mb-8">
-                                <div className="p-3 bg-blue-50 rounded-2xl">
-                                    <Stethoscope className="w-6 h-6 text-blue-600" />
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Current Milestone</p>
-                                    <p className="text-lg font-black text-slate-900">
-                                        {medicalData.activePlan?.visit_status?.toUpperCase() || 'DIAGNOSIS & ANALYSIS'}
-                                    </p>
-                                </div>
-                            </div>
-                            
-                            <div className="space-y-4">
-                                <div className="flex justify-between items-end">
-                                    <p className="text-sm font-black text-slate-900 uppercase tracking-tighter">Treatment Progress</p>
-                                    <p className="text-2xl font-black text-blue-600">{getProgress()}<span className="text-sm text-slate-400">%</span></p>
-                                </div>
-                                <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-                                    <motion.div 
-                                      initial={{ width: 0 }}
-                                      animate={{ width: `${getProgress()}%` }}
-                                      transition={{ duration: 1.5, ease: "easeOut" }}
-                                      className="bg-gradient-to-r from-blue-500 to-cyan-400 h-full rounded-full relative"
-                                    >
-                                        <div className="absolute top-0 right-0 bottom-0 w-1 bg-white/30" />
-                                    </motion.div>
-                                </div>
-                                <div className="flex justify-between text-[10px] font-black text-slate-400 uppercase tracking-widest pt-1">
-                                    <span>Initiation</span>
-                                    <span>Active Protocol</span>
-                                    <span>Recovery</span>
-                                </div>
-                            </div>
+        {/* ══ CONTENT ═══════════════════════════════════════════════════════ */}
+        <div className="flex-1 overflow-y-auto relative">
+          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-20 space-y-6">
+
+            {/* KPI */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+              className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
+            >
+              <StatCard title="Consultations"    value={medicalData.summary.total_requests}        subtext="Total clinical requests"   icon={MessageSquare} accent="blue"   onClick={() => navigate('/patient/consultations')} />
+              <StatCard title="Active protocols" value={medicalData.summary.active_plans}          subtext="Live treatment plans"      icon={ClipboardList} accent="indigo" onClick={() => navigate('/patient/journey')} />
+              <StatCard title="Upcoming visits"  value={medicalData.summary.upcoming_appointments} subtext="Scheduled clinic visits"   icon={Calendar}      accent="amber"  onClick={() => navigate('/patient/radar')} />
+              <StatCard title="Care team"        value={medicalData.summary.care_team_count}       subtext="Verified clinical experts" icon={ShieldCheck}   accent="green" />
+            </motion.div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+
+              {/* ── LEFT (8 cols) ── */}
+              <div className="xl:col-span-8 space-y-5">
+
+                {/* Progress card */}
+                <div className="bg-slate-900 rounded-xl border border-slate-800 p-6 sm:p-8 text-white relative overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-[3px] bg-blue-500" />
+                  <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center gap-8">
+                    <div className="flex-1 space-y-5">
+                      <div>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-400 text-[9px] font-bold uppercase tracking-[0.15em] border border-blue-500/20 mb-3">
+                          <Activity className="w-3 h-3" />
+                          {medicalData.activePlan?.visit_status?.toLowerCase() || 'Diagnostic phase'}
+                        </span>
+                        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">Treatment progress</h2>
+                        <p className="text-[13px] text-slate-400 font-medium mt-2 leading-relaxed max-w-lg">
+                          Your therapeutic progress is{' '}
+                          <span className="text-blue-400 font-bold">{progress}% complete</span>.
+                          {' '}Continue protocol adherence to reach full{' '}
+                          <span className="text-emerald-400 font-bold">recovery</span>.
+                        </p>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-[9px] font-bold text-slate-600 uppercase tracking-widest">
+                          <span>Started</span><span>{progress}%</span><span>Complete</span>
                         </div>
+                        <div className="h-2 w-full bg-white/[0.06] rounded-full overflow-hidden border border-white/[0.04]">
+                          <motion.div
+                            initial={{ width: 0 }} animate={{ width: `${progress}%` }}
+                            transition={{ duration: 1.4, ease: 'easeOut' }}
+                            className="h-full bg-gradient-to-r from-blue-600 via-blue-400 to-emerald-400 rounded-full"
+                          />
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="bg-gradient-to-br from-blue-600 to-cyan-500 p-8 rounded-[2rem] text-white shadow-xl shadow-blue-500/20 relative overflow-hidden group">
-                        <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/10 rounded-full blur-3xl group-hover:scale-110 transition-transform duration-700" />
-                        <div className="relative z-10 flex flex-col h-full">
-                            <ShieldCheck className="w-10 h-10 mb-6 opacity-80" />
-                            <h3 className="text-xl font-black mb-2">Health Wallet</h3>
-                            <p className="text-blue-50 text-sm font-medium leading-relaxed opacity-80">All results from your labs are verified and encrypted.</p>
-                            <button 
-                                onClick={() => navigate('/patient/profile')}
-                                className="mt-auto bg-white/20 backdrop-blur-md hover:bg-white/30 transition-colors py-2.5 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] border border-white/20"
-                            >
-                                View Credentials
-                            </button>
+                    <div className="shrink-0 bg-white/[0.05] border border-white/10 rounded-xl p-5 text-center min-w-[130px] space-y-5">
+                      <div>
+                        <p className="text-[9px] font-bold text-blue-400 uppercase tracking-[0.15em] mb-1">Consistency</p>
+                        <p className="text-2xl font-extrabold">{medicalData.habitStats?.tobacco_free?.consistency_score || 0}%</p>
+                      </div>
+                      <div className="w-full h-px bg-white/10" />
+                      <div>
+                        <p className="text-[9px] font-bold text-amber-400 uppercase tracking-[0.15em] mb-1">Streak</p>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <Flame className="w-4 h-4 text-amber-500" />
+                          <p className="text-xl font-extrabold">{medicalData.habitStats?.tobacco_free?.current_streak || 0}d</p>
                         </div>
+                      </div>
                     </div>
+                  </div>
                 </div>
 
-                {/* Medical Journey / Appointments Table Section */}
-                <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">
-                    <div className="p-8 border-b border-slate-50 flex items-center justify-between">
+                {/* Status Visualization Chart */}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 hover:shadow-lg transition-all relative overflow-hidden h-[220px]">
+                  <div className="absolute top-0 left-0 right-0 h-[3px] bg-blue-500" />
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                       <img src="/logo.svg" alt="" className="w-3.5 h-3.5 object-contain" />
+                       <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Consultation radar</span>
+                    </div>
+                    <div className="flex gap-3">
+                      {['Req', 'Apr', 'Pen', 'Com'].map((tag, i) => (
+                        <div key={tag} className="flex items-center gap-1">
+                          <div className={cn("w-1.5 h-1.5 rounded-full", ["bg-blue-400", "bg-emerald-400", "bg-amber-400", "bg-slate-400"][i])} />
+                          <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase">{tag}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="h-[140px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={medicalData.chartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                          </linearGradient>
+                        </defs>
+                        <XAxis 
+                          dataKey="name" 
+                          axisLine={false} 
+                          tickLine={false} 
+                          tick={{ fontSize: 9, fontWeight: 700, fill: '#94a3b8' }} 
+                        />
+                        <YAxis hide />
+                        <Tooltip 
+                          contentStyle={{ borderRadius: '12px', border: 'none', backgroundColor: theme === 'dark' ? '#1e293b' : '#ffffff', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontSize: '10px', fontWeight: 'bold', color: theme === 'dark' ? '#f1f5f9' : '#1e293b' }}
+                          itemStyle={{ color: theme === 'dark' ? '#f1f5f9' : '#1e293b' }}
+                        />
+                        <Area 
+                          type="monotone" 
+                          dataKey="value" 
+                          stroke="#3b82f6" 
+                          strokeWidth={3}
+                          fillOpacity={1} 
+                          fill="url(#colorVal)" 
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                {/* Appointments */}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden hover:shadow-lg hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 relative">
+                  <div className="absolute top-0 left-0 right-0 h-[3px] bg-blue-500" />
+                  <CardHeader
+                    icon={CalendarDays} label="Upcoming appointments" accent="blue"
+                    action={
+                      <button
+                        onClick={() => navigate('/patient/radar')}
+                        className="h-7 px-3 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-[10px] font-bold hover:bg-slate-800 dark:hover:bg-slate-700 transition-all border border-transparent dark:border-slate-700"
+                      >
+                        Schedule
+                      </button>
+                    }
+                  />
+
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {medicalData.appointments.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-16 gap-3 text-center px-5">
+                        <div className="w-12 h-12 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl flex items-center justify-center">
+                          <Calendar className="w-5 h-5 text-slate-300 dark:text-slate-600" />
+                        </div>
                         <div>
-                            <h2 className="text-xl font-black text-slate-900 tracking-tight">Upcoming Appointments</h2>
-                            <p className="text-xs font-semibold text-slate-400 mt-0.5">Visits scheduled at clinical nodes</p>
+                          <p className="text-[13px] font-bold text-slate-900 dark:text-white">No upcoming visits</p>
+                          <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mt-0.5">Schedule a consultation to get started</p>
                         </div>
-                        <Button 
-                            onClick={() => navigate('/patient/radar')}
-                            variant="outline" className="rounded-xl border-slate-200 text-slate-600 font-bold px-5"
+                      </div>
+                    ) : (
+                      medicalData.appointments.map((app, i) => (
+                        <motion.div
+                          key={app.id || i}
+                          initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: i * 0.07 }}
+                          onClick={() => navigate('/patient/journey')}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group/app relative"
                         >
-                            Schedule New Visit
-                        </Button>
-                    </div>
-                    <div className="p-2">
-                         {medicalData.appointments.length === 0 ? (
-                            <div className="text-center py-20 text-slate-400 font-medium italic">No upcoming appointments scheduled.</div>
-                         ) : (
-                            medicalData.appointments.map((app, i) => (
-                                <div 
-                                    key={app.id || i} 
-                                    onClick={() => navigate('/patient/journey')}
-                                    className="flex flex-col md:flex-row md:items-center justify-between p-6 hover:bg-slate-50/50 rounded-2xl transition-colors group cursor-pointer"
-                                >
-                                    <div className="flex items-center gap-6">
-                                        <div className="text-center px-4 border-r border-slate-100 min-w-[80px]">
-                                            <p className="text-2xl font-black text-slate-900 leading-none">
-                                                {app.scheduled_date ? new Date(app.scheduled_date).getDate() : '--'}
-                                            </p>
-                                            <p className="text-[10px] font-black text-red-500 uppercase mt-1 tracking-widest">
-                                                {app.scheduled_date ? new Date(app.scheduled_date).toLocaleString('en-US', { month: 'short' }) : '---'}
-                                            </p>
-                                        </div>
-                                        <div>
-                                            <p className="text-sm font-black text-slate-900 leading-none mb-1.5">{app.request_message || 'Clinical Consultation'}</p>
-                                            <p className="text-xs text-slate-400 font-bold flex items-center gap-2">
-                                                <Clock className="w-3 h-3 text-blue-500" />
-                                                {app.scheduled_time || 'Pending Time'} — Dr. {app.dentist_name}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <div className="mt-4 md:mt-0 flex items-center gap-4">
-                                         <div className="text-right hidden sm:block">
-                                            <p className="text-xs font-bold text-slate-700">{app.clinic_name || 'Main Clinic'}</p>
-                                            <p className="text-[10px] text-slate-400 font-medium uppercase tracking-widest">{app.status}</p>
-                                         </div>
-                                         <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-300 group-hover:text-blue-600 transition-colors">
-                                            <ChevronRight className="w-5 h-5" />
-                                         </div>
-                                    </div>
-                                </div>
-                            ))
-                         )}
-                    </div>
-                    <div className="p-4 bg-slate-50/50 border-t border-slate-50 text-center">
-                        <button 
-                            onClick={() => navigate('/patient/journey')}
-                            className="text-xs font-black text-blue-600 uppercase tracking-widest hover:text-blue-700 transition-colors"
-                        >
-                            View Complete History
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Right Panel: Care Team & Quick Actions */}
-            <div className="space-y-8">
-                {/* Statistics Cards */}
-                <div className="space-y-4">
-                     <div 
-                        onClick={() => navigate('/patient/trackers')}
-                        className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm cursor-pointer hover:border-blue-300 transition-all"
-                    >
-                        <div className="flex items-center justify-between mb-3">
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tobacco-Free Streak</p>
-                            <div className="p-2 bg-blue-50 rounded-lg text-blue-600">
-                                <Activity className="w-4 h-4" />
+                          <div className={cn('absolute left-0 top-0 bottom-0 w-0.5', app.status === 'APPROVED' ? 'bg-emerald-500' : 'bg-amber-500')} />
+                          <div className="flex items-center gap-4 pl-3">
+                            <div className="text-center min-w-[48px] py-1.5 px-2 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-lg shrink-0">
+                              <p className="text-xl font-extrabold text-slate-900 dark:text-white leading-none">
+                                {app.scheduled_date ? new Date(app.scheduled_date).getDate() : '--'}
+                              </p>
+                              <p className="text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase mt-0.5 tracking-wider">
+                                {app.scheduled_date ? new Date(app.scheduled_date).toLocaleString('en-US', { month: 'short' }) : '---'}
+                              </p>
                             </div>
-                        </div>
-                        <h4 className="text-2xl font-black text-slate-900">
-                            {medicalData.streak?.tobacco_free?.current_streak || 0} Days
-                        </h4>
-                        <div className="flex items-center gap-1.5 mt-2">
-                            <ArrowUpRight className="w-3 h-3 text-green-500" />
-                            <p className="text-[10px] font-bold text-green-500">
-                                Best: {medicalData.streak?.tobacco_free?.longest_streak || 0}
-                            </p>
-                        </div>
-                     </div>
-                </div>
+                            <div className="space-y-1">
+                              <p className="text-[13px] font-bold text-slate-900 dark:text-slate-200 group-hover/app:text-blue-600 dark:group-hover/app:text-blue-400 transition-colors leading-tight">
+                                {app.request_type || 'Clinical Assessment'}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-3">
+                                <span className="flex items-center gap-1 text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                                  <Clock className="w-3 h-3 text-blue-400" />{app.scheduled_time || 'Unscheduled'}
+                                </span>
+                                <span className="flex items-center gap-1 text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                                  <Stethoscope className="w-3 h-3 text-indigo-400" />Dr. {app.dentist_name || 'Assigning…'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 sm:justify-end pl-3 sm:pl-0">
+                            <div className="text-right">
+                              <span className={cn('px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border',
+                                app.status === 'APPROVED'
+                                  ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800'
+                                  : 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-800'
+                              )}>
+                                {app.status}
+                              </span>
+                              <p className="text-[9px] font-medium text-slate-400 dark:text-slate-500 mt-1">{app.clinic_name || 'Central Clinic'}</p>
+                            </div>
+                            <div className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex items-center justify-center text-slate-300 dark:text-slate-600 group-hover/app:bg-blue-600 group-hover/app:text-white group-hover/app:border-blue-600 transition-all">
+                              <ChevronRight className="w-4 h-4" />
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))
+                    )}
+                  </div>
 
-                <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm p-8">
-                    <h3 className="text-xl font-black text-slate-900 tracking-tight mb-8">My Care Team</h3>
-                    
-                    <div className="space-y-8">
-                        {medicalData.careTeam.length === 0 ? (
-                            <p className="text-xs text-slate-400 italic">No care providers assigned yet.</p>
-                        ) : (
-                            medicalData.careTeam.map((dentist, i) => (
-                                <div key={dentist.id || i} className="flex items-center gap-4">
-                                    <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center text-blue-600 font-black relative uppercase">
-                                        {dentist.name?.charAt(0)}
-                                        <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full" />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-black text-slate-900 leading-none mb-1">Dr. {dentist.name}</p>
-                                        <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{dentist.role}</p>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                        <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center text-slate-600 font-black">
-                                AI
+                  <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30">
+                    <button onClick={() => navigate('/patient/journey')}
+                      className="text-[10px] font-bold text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 uppercase tracking-wider transition-colors flex items-center gap-1.5">
+                      View full history <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── RIGHT (4 cols) ── */}
+              <div className="xl:col-span-4 space-y-5">
+
+                {/* Medications */}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden hover:shadow-lg hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 relative">
+                  <div className="absolute top-0 left-0 right-0 h-[3px] bg-indigo-500" />
+                  <CardHeader icon={History} label="Medication log" accent="indigo" />
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {medicalData.medications.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-12 gap-2.5 text-center px-5">
+                        <div className="w-10 h-10 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl flex items-center justify-center">
+                          <History className="w-4 h-4 text-slate-300 dark:text-slate-600" />
+                        </div>
+                        <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500">No active prescriptions</p>
+                      </div>
+                    ) : (
+                      medicalData.medications.map((med, i) => (
+                        <div key={i} className="flex items-center justify-between px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group/med">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-100 dark:border-indigo-800 text-indigo-500 dark:text-indigo-400 rounded-lg flex items-center justify-center shrink-0">
+                              <Zap className="w-3.5 h-3.5" />
                             </div>
                             <div>
-                                <p className="text-sm font-black text-slate-900 leading-none mb-1">Neural Guide Pro</p>
-                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Virtual Assistant</p>
+                              <p className="text-[12px] font-bold text-slate-900 dark:text-slate-200 leading-tight">{med.name}</p>
+                              <p className="text-[10px] font-medium text-slate-400 dark:text-slate-500 mt-0.5">{med.dosage} · {med.scheduled_time}</p>
                             </div>
+                          </div>
+                          <CheckCircle className="w-4 h-4 text-slate-200 dark:text-slate-700 group-hover/med:text-emerald-400 transition-colors" />
                         </div>
-                    </div>
-                    
-                    <Button 
-                        onClick={() => navigate('/patient/ai-chat')}
-                        className="w-full mt-10 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl h-12 shadow-lg shadow-blue-600/20 border-none"
-                    >
-                        Start Encrypted Chat
-                    </Button>
+                      ))
+                    )}
+                  </div>
+                  <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30">
+                    <button onClick={() => navigate('/patient/medication')}
+                      className="w-full h-9 rounded-lg text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all">
+                      Manage medication log
+                    </button>
+                  </div>
                 </div>
 
-                <div className="bg-slate-900 rounded-[2rem] p-8 text-white relative overflow-hidden group shadow-2xl">
-                    <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-500/20 rounded-full blur-3xl group-hover:bg-blue-500/30 transition-all duration-700" />
-                    <div className="relative z-10">
-                        <Sparkles className="w-10 h-10 text-blue-400 mb-6" />
-                        <h4 className="text-xl font-black mb-2">Therapy AI</h4>
-                        <p className="text-slate-400 text-sm font-medium leading-relaxed mb-6">Start your guided mouth exercises powered by real-time computer vision.</p>
-                        <button 
-                            onClick={() => navigate('/patient/therapy')}
-                            className="flex items-center gap-2.5 text-blue-400 font-black text-[10px] uppercase tracking-widest hover:text-blue-300 transition-colors"
-                        >
-                            Initialize Program <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+                {/* Care team */}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden hover:shadow-lg hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200 relative">
+                  <div className="absolute top-0 left-0 right-0 h-[3px] bg-blue-500" />
+                  <CardHeader icon={ShieldCheck} label="Clinical team" accent="blue" />
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {medicalData.careTeam.length === 0 ? (
+                      <div className="py-10 text-center">
+                        <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500">Team assignment pending</p>
+                      </div>
+                    ) : (
+                      medicalData.careTeam.map((dentist, i) => (
+                        <div key={dentist.id || i} className="flex items-center justify-between px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group/team">
+                          <div className="flex items-center gap-3">
+                            <div className="relative w-9 h-9 shrink-0">
+                              <div className="w-9 h-9 bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 text-[12px] font-extrabold shadow-inner">
+                                {dentist.name?.charAt(0)}
+                              </div>
+                              <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full" />
+                            </div>
+                            <div>
+                              <p className="text-[12px] font-bold text-slate-900 dark:text-slate-200 leading-tight">Dr. {dentist.name}</p>
+                              <p className="text-[10px] font-medium text-slate-400 dark:text-slate-500 mt-0.5">Surgeon · {dentist.clinic}</p>
+                            </div>
+                          </div>
+                          <button className="w-7 h-7 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 flex items-center justify-center text-slate-300 dark:text-slate-600 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-100 dark:hover:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-all">
+                            <MessageSquare className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                    {/* AI row */}
+                    <div className="flex items-center gap-3 px-5 py-3.5 opacity-50">
+                      <div className="w-9 h-9 bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-400 text-[10px] font-bold">AI</div>
+                      <div>
+                        <p className="text-[12px] font-bold text-slate-900 dark:text-slate-200">Neural assistant</p>
+                        <p className="text-[10px] font-medium text-slate-400 dark:text-slate-500">Protocol monitor</p>
+                      </div>
                     </div>
+                  </div>
+                  <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30">
+                    <button onClick={() => navigate('/patient/ai-chat')}
+                      className="w-full h-9 rounded-lg text-[11px] font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition-all">
+                      Open AI chat
+                    </button>
+                  </div>
                 </div>
+
+                {/* Therapy promo */}
+                <div className="bg-slate-900 rounded-xl border border-slate-800 p-5 text-white relative overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-[3px] bg-indigo-500" />
+                  <div className="relative z-10 space-y-3">
+                    <div className="w-8 h-8 bg-indigo-500/15 border border-indigo-500/20 rounded-lg flex items-center justify-center">
+                      <Brain className="w-4 h-4 text-indigo-400" />
+                    </div>
+                    <div>
+                      <h4 className="text-[14px] font-bold tracking-tight">Therapy AI</h4>
+                      <p className="text-[12px] text-slate-400 font-medium leading-relaxed mt-1">
+                        Guided neuromuscular exercises with real-time biometric feedback.
+                      </p>
+                    </div>
+                    <button onClick={() => navigate('/patient/therapy')}
+                      className="flex items-center gap-1.5 text-indigo-400 font-bold text-[10px] uppercase tracking-wider hover:text-indigo-300 transition-all group/btn">
+                      Start program <ChevronRight className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform" />
+                    </button>
+                  </div>
+                </div>
+
+              </div>
             </div>
-
+          </div>
         </div>
       </main>
     </div>

@@ -14,6 +14,7 @@ struct PatientDashboardView: View {
     @State private var unreadNotificationsCount = 0
     @State private var showNotifications = false
     @State private var selectedTab = 0 // 0: Home, 1: Nearby, 2: AI, 3: Hub, 4: Profile
+    @State private var latestConsultation: [String: Any]? = nil
     
     
     private var isProfileComplete: Bool {
@@ -47,7 +48,16 @@ struct PatientDashboardView: View {
                             case 1:
                                 ClinicRadarView(patientId: patientId, patientData: patientData, isTabRoot: true, onBack: { selectedTab = 0 })
                             case 2:
-                                PuterChatView(userId: String(describing: patientId), role: "patient", isTabRoot: true, onBack: { selectedTab = 0 })
+                                PuterChatView(
+                                    userId: String(describing: patientId), 
+                                    role: "patient", 
+                                    userName: patientData?["full_name"] as? String ?? "Patient", 
+                                    isTabRoot: true, 
+                                    onBack: { selectedTab = 0 },
+                                    treatmentName: latestConsultation?["treatment_name"] as? String,
+                                    estimatedCost: Double(String(describing: latestConsultation?["estimated_cost"] ?? "0")),
+                                    numberOfVisits: Int(String(describing: latestConsultation?["number_of_visits"] ?? "1"))
+                                )
                             case 3:
                                 PatientHubView()
                             case 4:
@@ -293,36 +303,61 @@ struct PatientDashboardView: View {
     }
     
     private var bottomMenuBar: some View {
-        HStack {
-            TabItem(icon: "house.fill", title: "Home", isSelected: selectedTab == 0) { selectedTab = 0 }
-            TabItem(icon: "mappin.and.ellipse", title: "Nearby", isSelected: selectedTab == 1) { selectedTab = 1 }
-            
-            // Central AI Action Button
-            Button(action: { selectedTab = 2 }) {
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(colors: [.blue, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 56, height: 56)
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(.white)
-                }
-                .shadow(color: .blue.opacity(0.3), radius: 10, y: 5)
-                .offset(y: -15)
+        HStack(spacing: 0) {
+            TabItem(icon: "house.fill", title: "Home", isSelected: selectedTab == 0) {
+                selectedTab = 0
             }
             
-            TabItem(icon: "text.book.closed.fill", title: "Hub", isSelected: selectedTab == 3) { selectedTab = 3 }
-            TabItem(icon: "person.fill", title: "Me", isSelected: selectedTab == 4) { selectedTab = 4 }
+            TabItem(icon: "mappin.and.ellipse", title: "Nearby", isSelected: selectedTab == 1) {
+                selectedTab = 1
+            }
+            
+            // Central Floating Action Button (FAB)
+            Button(action: {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
+                    selectedTab = 2
+                }
+            }) {
+                ZStack {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [.blue, .cyan],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 60, height: 60)
+                        .shadow(color: .blue.opacity(selectedTab == 2 ? 0.6 : 0.3),
+                                radius: selectedTab == 2 ? 15 : 10,
+                                y: selectedTab == 2 ? 8 : 5)
+                    
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundColor(.white)
+                        .rotationEffect(.degrees(selectedTab == 2 ? 15 : 0))
+                        .scaleEffect(selectedTab == 2 ? 1.1 : 1.0)
+                }
+                .offset(y: -20)
+            }
+            .frame(maxWidth: .infinity)
+            
+            TabItem(icon: "text.book.closed.fill", title: "Hub", isSelected: selectedTab == 3) {
+                selectedTab = 3
+            }
+            
+            TabItem(icon: "person.fill", title: "Me", isSelected: selectedTab == 4) {
+                selectedTab = 4
+            }
         }
         .padding(.horizontal, 10)
-        .padding(.top, 10)
-        .padding(.bottom, 0) // Attached to bottom
+        .padding(.top, 15)
+        .padding(.bottom, 25)
         .background(
             Color.white
-                .shadow(color: Color.black.opacity(0.06), radius: 20, y: -10)
-                .ignoresSafeArea()
+                .shadow(color: Color.black.opacity(0.04), radius: 25, y: -5)
+                .ignoresSafeArea(edges: .bottom)
         )
-        .frame(height: 85) // Fixed height for consistency
     }
     
     private func fetchPatientDetails() {
@@ -333,8 +368,19 @@ struct PatientDashboardView: View {
                     self.patientData = data
                     self.isLoading = false
                     fetchNotifications()
+                    fetchLatestConsultation()
                 case .failure:
                     self.isLoading = false
+                }
+            }
+        }
+    }
+
+    private func fetchLatestConsultation() {
+        APIService.getLatestConsultation(patientId: patientId) { result in
+            DispatchQueue.main.async {
+                if case .success(let data) = result {
+                    self.latestConsultation = data
                 }
             }
         }
@@ -358,18 +404,35 @@ struct TabItem: View {
     let isSelected: Bool
     let action: () -> Void
     
+    private let activeColor = Color.blue
+    private let inactiveColor = Color.gray.opacity(0.5)
+    
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
+        Button(action: {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
+                action()
+            }
+        }) {
+            VStack(spacing: 5) {
                 Image(systemName: icon)
-                    .font(.system(size: 20, weight: isSelected ? .bold : .medium))
-                    .foregroundColor(isSelected ? .blue : .gray.opacity(0.5))
+                    .font(.system(size: 22, weight: isSelected ? .bold : .medium))
+                    .foregroundColor(isSelected ? activeColor : inactiveColor)
+                    .scaleEffect(isSelected ? 1.15 : 1.0)
+                
                 Text(title)
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(isSelected ? .blue : .gray.opacity(0.5))
+                    .font(.system(size: 10, weight: isSelected ? .bold : .medium, design: .rounded))
+                    .foregroundColor(isSelected ? activeColor : inactiveColor)
+                
+                Circle()
+                    .fill(isSelected ? activeColor : Color.clear)
+                    .frame(width: 4, height: 4)
+                    .scaleEffect(isSelected ? 1 : 0.001)
+                    .padding(.top, 2)
             }
             .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
     }
 }
 

@@ -20,7 +20,18 @@ const chatRoutes = require('./routes/chat');
 const habitRiskRoutes = require('./routes/habit_risk');
 const exerciseRoutes = require('./routes/exercise');
 const healthTrackerRoutes = require('./routes/health_trackers');
-const { router: aiRoutes } = require('./routes/ai');
+const aiRoutes = require('./routes/ai');
+const aiProxyRoutes = require('./routes/ai_proxy');
+
+// Web-Specific Routes
+const webDashboard = require('./routes/web/dashboard');
+const webReports = require('./routes/web/reports');
+const webAI = require('./routes/web/ai');
+const webTreatment = require('./routes/web/treatment');
+const webMedications = require('./routes/web/medications');
+const webAnalytics = require('./routes/web/analytics');
+const webHealth = require('./routes/web/health');
+
 
 // Map paths to match old PHP files for zero-configuration transition
 app.use('/', authRoutes);
@@ -33,6 +44,18 @@ app.use('/', habitRiskRoutes);
 app.use('/', exerciseRoutes);
 app.use('/', healthTrackerRoutes);
 app.use('/ai', aiRoutes);
+app.use('/api', aiProxyRoutes);
+
+// Web-Specific Route Mounting
+app.use('/web', webDashboard);
+app.use('/web', webReports);
+app.use('/web', webAI);
+app.use('/web', webTreatment);
+app.use('/web', webMedications);
+app.use('/web', webAnalytics);
+app.use('/web', webHealth);
+
+
 
 // Health check
 app.get('/health', (req, res) => {

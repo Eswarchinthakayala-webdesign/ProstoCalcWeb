@@ -107,19 +107,22 @@ struct SmartAssistantPanel: View {
         if isCloud {
             isGeneratingCloud = true
             let prompt = """
-            [CONTEXT] Senior Dental Clinical Strategist.
-            [TASK] Justify the following treatment plan for the patient.
+            Task: Senior Dental Clinical Strategist.
+            User: \(context.userName ?? "Patient")
+            Role: \(context.userRole ?? "patient")
             
             [DATA]
             Procedures: \(context.treatmentName ?? "Unspecified")
             Teeth/Specifics: \(context.toothDetails ?? "General Assessment")
             Total Value: ₹\(context.estimatedCost ?? 0)
             
-            [REQUIREMENTS]
-            1. **Clinical Rationale**: Specifically address the listed tooth numbers/details and explain their clinical relevance.
-            2. **Format**: Concise, professional, and patient-centric.
-            3. **Emphasis**: Use **bold** for tooth numbers and key procedures.
-            4. **Constraint**: Strict maximum 100 words.
+            [STRICT REQUIREMENTS]
+            1. NO MARKDOWN (No **, no #, no -, no *).
+            2. NO bold or italics.
+            3. Plain text only.
+            4. Address the user by name: \(context.userName ?? "Patient").
+            5. Professional and unique clinical rationale for specific tooth numbers listed.
+            6. Max 100 words.
             """
             
             APIService.getAICostExplanation(userPrompt: prompt) { result in

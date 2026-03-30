@@ -12,6 +12,8 @@ struct PlanItem: Identifiable {
 struct TreatmentPlanBuilderView: View {
     let dentistId: Int
     var patientId: Int? = nil
+    var patientName: String? = nil
+    var dentistName: String? = nil
     var requestId: Int? = nil
     
     @State private var catalog: [[String: Any]] = []
@@ -61,7 +63,7 @@ struct TreatmentPlanBuilderView: View {
                             HStack(spacing: 15) {
                                 Button(action: { showTreatmentPicker = true }) {
                                     HStack {
-                                        Image(systemName: "magnifyingglass")
+                                        Image(systemName: "magnfifyingglass")
                                         Text("Catalog")
                                     }
                                     .font(.system(size: 13, weight: .bold))
@@ -130,26 +132,27 @@ struct TreatmentPlanBuilderView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button(action: { dismiss() }) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(.dentalDarkBlue)
-                            .padding(8)
-                            .background(Color.white.opacity(0.8))
+                        Image(systemName: "chevron.left")   // ← changed here
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(.teal)
+                            .frame(width: 36, height: 36)
+                            .background(Color.white.opacity(0.9))
                             .clipShape(Circle())
+                            .shadow(color: .black.opacity(0.05), radius: 4, x: 0, y: 2)
                     }
                 }
             }
-            .sheet(isPresented: $showTreatmentPicker) {
+            .fullScreenCover(isPresented: $showTreatmentPicker) {
                 procedurePicker
             }
-            .sheet(isPresented: $showAIEstimator) {
-                AIHybridCostEstimatorView(dentistId: dentistId) { cost, explanation, treatmentName in
+            .fullScreenCover(isPresented: $showAIEstimator) {
+                AIHybridCostEstimatorView(dentistId: dentistId, patientName: patientName, dentistName: dentistName) { cost, explanation, treatmentName in
                     selectedItems.append(PlanItem(treatmentId: 0, name: "AI: \(treatmentName)", cost: cost))
                     if !explanation.isEmpty { self.aiExplanation = explanation }
                     showAIEstimator = false
                 }
             }
-            .sheet(isPresented: $showSyncReport) {
+            .fullScreenCover(isPresented: $showSyncReport) {
                 CostExplanationView(explanation: aiExplanation)
             }
         }
@@ -300,7 +303,9 @@ struct TreatmentPlanBuilderView: View {
             estimatedCost: totalCost,
             numberOfVisits: selectedItems.reduce(0) { $0 + $1.sessions },
             clinicType: "General Practice",
-            toothDetails: selectedItems.map { "\($0.name) (Tooth: \($0.toothNumber))" }.joined(separator: "; ")
+            toothDetails: selectedItems.map { "\($0.name) (Tooth: \($0.toothNumber))" }.joined(separator: "; "),
+            userName: dentistName,
+            userRole: "dentist"
         ), isCloud: false, isDetailed: true, isDentist: true, assistantMessage: $aiExplanation)
         .padding(.horizontal, 20)
     }
@@ -479,22 +484,24 @@ struct TreatmentPlanBuilderView: View {
         let procedures = selectedItems.map { "- \($0.name) (Tooth: \($0.toothNumber.isEmpty ? "All" : $0.toothNumber)): ₹\($0.cost)" }.joined(separator: "\n")
         
         let prompt = """
-        [CONTEXT] Senior Dental Clinical Analyst.
-        [TASK] Generate a detailed clinical justification for the patient's treatment plan.
+        Task: Senior Dental Clinical Analyst justification.
+        Patient Name: \(patientName ?? "Patient")
+        Doctor Name: \(dentistName ?? "Doctor")
         
         [PLAN DATA]
         \(procedures)
         Total Estimated Investment: ₹\(totalCost)
         
-        [REQUIREMENTS]
-        1. **Tooth-by-Tooth Analysis**: Explain why each procedure for the specific tooth numbers mentioned is necessary (e.g., 'Tooth #18 requires extraction due to non-restorable decay').
-        2. **Clinical Value**: Describe how these procedures contribute to the patient's overall occlusal stability and biological health.
-        3. **Cost Justification**: Briefly justify the investment based on materials and clinical complexity.
-        4. **Structure**: Professional, empathetic, and clear. Use **bold** for key terms and tooth numbers. 
-        5. **Constraint**: Strict maximum of 150 words. No # or ## headers.
+        [STRICT REQUIREMENTS]
+        1. NO MARKDOWN (No **, no #, no -, no *).
+        2. NO bold or italics.
+        3. Plain text only.
+        4. Address the patient by name: \(patientName ?? "Patient").
+        5. Explain clinical necessity for each item.
+        6. Max 150 words. Professional and unique.
         
         [MANDATORY FOOTER]
-        "Estimation only. Final clinical judgment and biological response determined by the attending surgeon."
+        Estimation only. Final clinical judgment determined by the attending surgeon.
         """
         
         APIService.getAICostExplanation(userPrompt: prompt) { result in

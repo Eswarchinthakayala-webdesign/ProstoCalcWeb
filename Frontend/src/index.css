@@ -43,6 +43,8 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+
+    --breakpoint-xs: 480px;
 }
 
 :root {
@@ -65,7 +67,7 @@
     --border: #E2E8F0;
     --input: #E2E8F0;
     --ring: #40A6F2;
-    
+
     /* Medical Brand Colors */
     --dental-dark-blue: #0D2659;
     --dental-light-blue: #40A6F2;
@@ -75,24 +77,24 @@
 }
 
 .dark {
-    --background: #0B1120;
-    --foreground: #F8FAFC;
-    --card: #0F172A;
-    --card-foreground: #F8FAFC;
-    --popover: #0F172A;
-    --popover-foreground: #F8FAFC;
-    --primary: #40A6F2;
-    --primary-foreground: #0D2659;
-    --secondary: #1E293B;
-    --secondary-foreground: #F8FAFC;
-    --muted: #1E293B;
-    --muted-foreground: #94A3B8;
-    --accent: #0C4A6E;
-    --accent-foreground: #7DD3FC;
+    --background: #000000;      /* Black background */
+    --foreground: #FAFAFA;      /* Zinc-50 foreground */
+    --card: #09090B;           /* Zinc-950 cards */
+    --card-foreground: #FAFAFA;
+    --popover: #09090B;
+    --popover-foreground: #FAFAFA;
+    --primary: #FFFFFF;        /* Pure white primary on black */
+    --primary-foreground: #000000;
+    --secondary: #18181B;      /* Zinc-900 secondary */
+    --secondary-foreground: #FAFAFA;
+    --muted: #18181B;
+    --muted-foreground: #A1A1AA; /* Zinc-400 muted text */
+    --accent: #27272A;         /* Zinc-800 accent/hover */
+    --accent-foreground: #FAFAFA;
     --destructive: #7F1D1D;
-    --border: #1E293B;
-    --input: #1E293B;
-    --ring: #00D9F2;
+    --border: #27272A;         /* Zinc-800 borders */
+    --input: #27272A;
+    --ring: #D4D4D8;           /* Zinc-300 ring */
 }
 
 @layer base {
@@ -102,6 +104,12 @@
   body {
     @apply bg-background text-foreground;
   }
+  .maplibregl-popup-content {
+    @apply bg-transparent! shadow-none! p-0! rounded-none!;
+    }
+  .maplibregl-popup-tip {
+    @apply hidden!;
+    }
 }
 
 /* ═══ CUSTOM SCROLLBAR ═══ */
@@ -140,4 +148,44 @@
 .snap-x::-webkit-scrollbar-thumb:hover {
   background: #0D2659; /* Dark Blue */
   background-clip: content-box;
+}
+
+/* Thin scrollbar utility */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 5px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+  border-radius: 999px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+.scrollbar-thumb-slate-200::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+}
+.scrollbar-track-transparent::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ═══ ANIMATIONS ═══ */
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.animate-shimmer {
+  animation: shimmer 2s infinite linear;
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(0.98); }
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 3s infinite ease-in-out;
 }

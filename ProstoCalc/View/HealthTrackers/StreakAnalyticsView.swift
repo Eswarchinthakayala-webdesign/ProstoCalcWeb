@@ -142,7 +142,7 @@ struct StreakAnalyticsView: View {
                 Button(action: { dismiss() }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundColor(primary)
+                        .foregroundColor(.teal)
                 }
                 Spacer()
             }

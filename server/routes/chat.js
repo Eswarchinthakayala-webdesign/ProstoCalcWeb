@@ -65,182 +65,124 @@ router.get('/get_chat_details', async (req, res) => {
     }
 });
 
-// ═══════════════════════════════════════════════
-// AI CHAT SESSION MANAGEMENT
-// ═══════════════════════════════════════════════
+// AI Chat History / Messages by Session
+router.all('/ai_chat_history', async (req, res) => {
+    const user_id = req.query.user_id || req.body.user_id;
+    const role = req.query.role || req.body.role || 'patient';
+    const session_id = req.query.session_id || req.body.session_id;
 
-// Create AI Chat Sessions Table (auto-init)
-(async () => {
-    try {
-        await db.execute(`
-            CREATE TABLE IF NOT EXISTS ai_chat_sessions (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                user_id INT NOT NULL,
-                user_role VARCHAR(20) NOT NULL DEFAULT 'patient',
-                title VARCHAR(255) DEFAULT 'New Chat',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-            )
-        `);
-        // Add session_id column to ai_chats if it doesn't exist
-        try {
-            await db.execute(`ALTER TABLE ai_chats ADD COLUMN session_id INT DEFAULT NULL`);
-        } catch (e) {
-            // Column already exists, ignore
-        }
-        console.log("AI Chat Sessions table initialized.");
-    } catch (err) {
-        console.error("AI Chat Sessions init error:", err.message);
-    }
-})();
-
-// Create New Chat Session
-router.post('/ai_chat_session/create', async (req, res) => {
-    const { user_id, role } = req.body;
     if (!user_id || !role) return res.json({ status: 'error', message: 'Missing parameters.' });
 
     try {
-        const [result] = await db.execute(
-            'INSERT INTO ai_chat_sessions (user_id, user_role, title) VALUES (?, ?, ?)',
-            [user_id, role.toLowerCase(), 'New Chat']
-        );
-        res.json({ status: 'success', data: { session_id: result.insertId, title: 'New Chat' } });
+        if (req.method === 'POST') {
+            const { message, response } = req.body;
+
+            if (!session_id) return res.json({ status: 'error', message: 'Session ID is required.' });
+
+            // Check message limit (20)
+            const [countRows] = await db.execute('SELECT COUNT(*) as count FROM ai_chats WHERE session_id = ?', [session_id]);
+            if (countRows[0].count >= 20) {
+                return res.json({ status: 'error', message: 'Chat limit reached (20 messages). Please create a new session.' });
+            }
+
+            await db.execute('INSERT INTO ai_chats (user_id, user_role, message, response, session_id) VALUES (?, ?, ?, ?, ?)', [user_id, role.toLowerCase(), message, response, session_id]);
+
+            // Update session timestamp
+            await db.execute('UPDATE ai_chat_sessions SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [session_id]);
+
+            res.json({ status: 'success', message: 'History saved.' });
+        } else {
+            let sql = 'SELECT * FROM ai_chats';
+            let params = [];
+
+            if (session_id) {
+                sql += ' WHERE session_id = ?';
+                params.push(session_id);
+            } else {
+                sql += ' WHERE user_id = ? AND user_role = ?';
+                params.push(user_id, role.toLowerCase());
+            }
+
+            sql += ' ORDER BY created_at ASC';
+            const [rows] = await db.execute(sql, params);
+            res.json({ status: 'success', data: rows });
+        }
     } catch (err) {
         res.json({ status: 'error', message: err.message });
     }
 });
 
-// List All Chat Sessions
-router.get('/ai_chat_sessions', async (req, res) => {
+// AI Sessions List
+router.get('/ai_sessions', async (req, res) => {
     const { user_id, role } = req.query;
     if (!user_id || !role) return res.json({ status: 'error', message: 'Missing parameters.' });
 
     try {
-        const [sessions] = await db.execute(
-            `SELECT s.*, 
-                (SELECT message FROM ai_chats WHERE session_id = s.id ORDER BY created_at DESC LIMIT 1) as last_message
-             FROM ai_chat_sessions s 
-             WHERE s.user_id = ? AND s.user_role = ?
-             ORDER BY s.updated_at DESC`,
+        const [rows] = await db.execute(
+            'SELECT * FROM ai_chat_sessions WHERE user_id = ? AND user_role = ? ORDER BY updated_at DESC LIMIT 15',
             [user_id, role.toLowerCase()]
         );
-        res.json({ status: 'success', data: sessions });
-    } catch (err) {
-        res.json({ status: 'error', message: err.message });
-    }
-});
-
-// Get Messages for a Session
-router.get('/ai_chat_history', async (req, res) => {
-    const { user_id, role, session_id } = req.query;
-    if (!user_id || !role) return res.json({ status: 'error', message: 'Missing parameters.' });
-
-    try {
-        let query = 'SELECT * FROM ai_chats WHERE user_id = ? AND user_role = ?';
-        let params = [user_id, role.toLowerCase()];
-        
-        if (session_id) {
-            query += ' AND session_id = ?';
-            params.push(session_id);
-        }
-        query += ' ORDER BY created_at ASC';
-
-        const [rows] = await db.execute(query, params);
         res.json({ status: 'success', data: rows });
     } catch (err) {
         res.json({ status: 'error', message: err.message });
     }
 });
 
-// Save AI Chat Message (POST)
-router.post('/ai_chat_history', async (req, res) => {
-    const { user_id, role, message, response, session_id } = req.body;
+// Create AI Session
+router.post('/ai_sessions', async (req, res) => {
+    const { user_id, role, title } = req.body;
     if (!user_id || !role) return res.json({ status: 'error', message: 'Missing parameters.' });
 
     try {
-        await db.execute(
-            'INSERT INTO ai_chats (user_id, user_role, message, response, session_id) VALUES (?, ?, ?, ?, ?)',
-            [user_id, role.toLowerCase(), message, response, session_id || null]
-        );
-
-        // Update session title from first message
-        if (session_id) {
-            const [existing] = await db.execute(
-                'SELECT title FROM ai_chat_sessions WHERE id = ?', [session_id]
-            );
-            if (existing.length > 0 && existing[0].title === 'New Chat') {
-                const title = message.substring(0, 50) + (message.length > 50 ? '...' : '');
-                await db.execute('UPDATE ai_chat_sessions SET title = ? WHERE id = ?', [title, session_id]);
-            }
-            // Touch updated_at
-            await db.execute('UPDATE ai_chat_sessions SET updated_at = NOW() WHERE id = ?', [session_id]);
+        // Check session limit (15)
+        const [countRows] = await db.execute('SELECT COUNT(*) as count FROM ai_chat_sessions WHERE user_id = ? AND user_role = ?', [user_id, role.toLowerCase()]);
+        if (countRows[0].count >= 15) {
+            return res.json({ status: 'error', message: 'Maximum sessions reached (15). Please delete an old session.' });
         }
 
-        res.json({ status: 'success', message: 'History saved.' });
+        const [result] = await db.execute(
+            'INSERT INTO ai_chat_sessions (user_id, user_role, title) VALUES (?, ?, ?)',
+            [user_id, role.toLowerCase(), title || 'New Chat']
+        );
+        res.json({ status: 'success', data: { session_id: result.insertId } });
     } catch (err) {
         res.json({ status: 'error', message: err.message });
     }
 });
 
-// Delete Chat Session
-router.post('/ai_chat_session/delete', async (req, res) => {
-    const { session_id, user_id } = req.body;
-    if (!session_id || !user_id) return res.json({ status: 'error', message: 'Missing parameters.' });
+// Update Session Title
+router.post('/update_session_title', async (req, res) => {
+    const { session_id, title } = req.body;
+    if (!session_id || !title) return res.json({ status: 'error', message: 'Missing parameters.' });
 
     try {
-        await db.execute('DELETE FROM ai_chats WHERE session_id = ? AND user_id = ?', [session_id, user_id]);
-        await db.execute('DELETE FROM ai_chat_sessions WHERE id = ? AND user_id = ?', [session_id, user_id]);
+        await db.execute('UPDATE ai_chat_sessions SET title = ? WHERE id = ?', [title, session_id]);
+        res.json({ status: 'success', message: 'Title updated.' });
+    } catch (err) {
+        res.json({ status: 'error', message: err.message });
+    }
+});
+
+// Delete Session
+router.post('/delete_session', async (req, res) => {
+    const { session_id } = req.body;
+    if (!session_id) return res.json({ status: 'error', message: 'Missing parameters.' });
+
+    const conn = await db.getConnection();
+    try {
+        await conn.beginTransaction();
+        await conn.execute('DELETE FROM ai_chats WHERE session_id = ?', [session_id]);
+        await conn.execute('DELETE FROM ai_chat_sessions WHERE id = ?', [session_id]);
+        await conn.commit();
         res.json({ status: 'success', message: 'Session deleted.' });
     } catch (err) {
+        await conn.rollback();
         res.json({ status: 'error', message: err.message });
+    } finally {
+        conn.release();
     }
 });
 
-// Rename Chat Session
-router.post('/ai_chat_session/update', async (req, res) => {
-    const { session_id, user_id, title } = req.body;
-    if (!session_id || !user_id || !title) return res.json({ status: 'error', message: 'Missing parameters.' });
-
-    try {
-        await db.execute('UPDATE ai_chat_sessions SET title = ? WHERE id = ? AND user_id = ?', [title, session_id, user_id]);
-        res.json({ status: 'success', message: 'Session renamed.' });
-    } catch (err) {
-        res.json({ status: 'error', message: err.message });
-    }
-});
-
-// Delete All Chat Sessions
-router.post('/ai_chat_session/delete_all', async (req, res) => {
-    const { user_id, role } = req.body;
-    if (!user_id || !role) return res.json({ status: 'error', message: 'Missing parameters.' });
-
-    try {
-        const [sessions] = await db.execute('SELECT id FROM ai_chat_sessions WHERE user_id = ? AND user_role = ?', [user_id, role.toLowerCase()]);
-        const sessionIds = sessions.map(s => s.id);
-        
-        if (sessionIds.length > 0) {
-            await db.execute(`DELETE FROM ai_chats WHERE session_id IN (${sessionIds.join(',')})`);
-            await db.execute('DELETE FROM ai_chat_sessions WHERE user_id = ? AND user_role = ?', [user_id, role.toLowerCase()]);
-        }
-        
-        res.json({ status: 'success', message: 'All sessions purged.' });
-    } catch (err) {
-        res.json({ status: 'error', message: err.message });
-    }
-});
-
-// Clear history for a session
-router.post('/ai_chat_history/clear', async (req, res) => {
-    const { session_id, user_id } = req.body;
-    if (!session_id || !user_id) return res.json({ status: 'error', message: 'Missing parameters.' });
-
-    try {
-        await db.execute('DELETE FROM ai_chats WHERE session_id = ? AND user_id = ?', [session_id, user_id]);
-        res.json({ status: 'success', message: 'History cleared.' });
-    } catch (err) {
-        res.json({ status: 'error', message: err.message });
-    }
-});
 
 // Initialize Chat (or retrieve existing)
 router.post('/init_chat', async (req, res) => {

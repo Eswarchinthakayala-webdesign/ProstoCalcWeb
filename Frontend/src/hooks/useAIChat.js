@@ -36,7 +36,7 @@ export const useAIChat = () => {
     const loadSessions = useCallback(async () => {
         if (!user) return
         try {
-            const res = await api.get(`/ai_chat_sessions?user_id=${user.id}&role=${user.role}`)
+            const res = await api.get(`/ai_sessions?user_id=${user.id}&role=${user.role}`)
             if (res.data?.status === 'success') {
                 setSessions(res.data.data || [])
             }
@@ -93,7 +93,7 @@ export const useAIChat = () => {
 
         try {
             setIsCreating(true)
-            const res = await api.post('/ai_chat_session/create', { user_id: user.id, role: user.role })
+            const res = await api.post('/ai_sessions', { user_id: user.id, role: user.role })
             if (res.data?.status === 'success') {
                 const newId = res.data.data.session_id
                 setActiveSessionId(newId)
@@ -113,7 +113,7 @@ export const useAIChat = () => {
     const deleteSession = useCallback(async (sessionId) => {
         if (!user) return
         try {
-            await api.post('/ai_chat_session/delete', { session_id: sessionId, user_id: user.id })
+            await api.post('/delete_session', { session_id: sessionId })
             if (activeSessionId === sessionId) {
                 setActiveSessionId(null)
                 setMessages([])
@@ -129,7 +129,7 @@ export const useAIChat = () => {
     const renameSession = useCallback(async (sessionId, newTitle) => {
         if (!user || !newTitle.trim()) return
         try {
-            await api.post('/ai_chat_session/update', { session_id: sessionId, user_id: user.id, title: newTitle })
+            await api.post('/update_session_title', { session_id: sessionId, title: newTitle })
             await loadSessions()
             toast.success("Chat renamed.")
         } catch (error) {
@@ -141,8 +141,15 @@ export const useAIChat = () => {
     const clearHistory = useCallback(async () => {
         if (!user || !activeSessionId) return
         try {
-            await api.post('/ai_chat_history/clear', { session_id: activeSessionId, user_id: user.id })
+            // Delete the session and recreate — no clear-only endpoint exists
+            await api.post('/delete_session', { session_id: activeSessionId })
             setMessages([])
+            // Create a new session to replace the cleared one
+            const createRes = await api.post('/ai_sessions', { user_id: user.id, role: user.role })
+            if (createRes.data?.status === 'success') {
+                const newId = createRes.data.data.session_id
+                setActiveSessionId(newId)
+            }
             await loadSessions()
             toast.success("History purged.")
         } catch (error) {
@@ -154,7 +161,10 @@ export const useAIChat = () => {
     const deleteAllSessions = useCallback(async () => {
         if (!user) return
         try {
-            await api.post('/ai_chat_session/delete_all', { user_id: user.id, role: user.role })
+            // Delete each session individually — no bulk delete endpoint exists
+            for (const session of sessions) {
+                await api.post('/delete_session', { session_id: session.id })
+            }
             setSessions([])
             setMessages([])
             setActiveSessionId(null)
@@ -162,7 +172,7 @@ export const useAIChat = () => {
         } catch (error) {
             toast.error("Failed to clear sessions.")
         }
-    }, [user])
+    }, [user, sessions])
 
     // Init: Load sessions, select latest or URL-matching session
     useEffect(() => {
@@ -170,7 +180,7 @@ export const useAIChat = () => {
         const init = async () => {
             setIsLoading(true)
             await loadPlanContext()
-            const res = await api.get(`/ai_chat_sessions?user_id=${user.id}&role=${user.role}`)
+            const res = await api.get(`/ai_sessions?user_id=${user.id}&role=${user.role}`)
             const data = res.data?.data || []
             setSessions(data)
             
@@ -184,7 +194,7 @@ export const useAIChat = () => {
                 await loadSessionMessages(finalId)
             } else {
                 // Auto-create first session
-                const createRes = await api.post('/ai_chat_session/create', { user_id: user.id, role: user.role })
+                const createRes = await api.post('/ai_sessions', { user_id: user.id, role: user.role })
                 if (createRes.data?.status === 'success') {
                     const newId = createRes.data.data.session_id
                     setActiveSessionId(newId)
@@ -219,19 +229,19 @@ export const useAIChat = () => {
                 const procedures = items.map(i => `- ${i.treatment_name || i.name} (Tooth #${i.tooth_number}): ₹${i.cost} [Estimate: ${i.sessions_estimate || 1} visit(s)]`).join("\n")
 
                 if (isClinician) {
-                    prompt = `CLINICAL ADVISORY PROTOCOL (Prosto):\n${procedures}\n\nPROJECTED VALUATION: ₹${total}\n\nCLINICIAN QUERY: ${text}\n\nREQUIREMENT:\nProvide an ultra-concise, technical clinical evaluation. Focus on biomechanics or material efficacy if relevant. If the query is a greeting, respond with a professional greeting. STRICTLY express all figures in Indian Rupees (INR) using ₹. Limit response to at most 2 concise sentences.`
+                    prompt = `PROFESSIONAL CONSULTATION (PROSTO AI)\nPROTOCOL:\n${procedures}\n\nTOTAL PROJECTED: ₹${total}\n\nCLINICIAN MESSAGE: ${text}\n\nTASK:\nProvide a professional clinical synthesis. Keep it concise (max 2 sentences). Always use ₹.`
                 } else {
-                    prompt = `TREATMENT DOSSIER:\n${procedures}\n\nTOTAL FINANCIAL COMMITMENT: ₹${total}\n\nUSER QUERY: ${text}\n\nREQUIREMENT:\nProvide a realistic, professional explanation covering clinical purpose and cost. IMPORTANT: Express all financial figures STRICTLY in Indian Rupees (INR) using the ₹ symbol in your response. Keep it small and meaningful (max 3 sentences).`
+                    prompt = `PATIENT CASE FILE\nCONTENT:\n${procedures}\n\nTOTAL COST: ₹${total}\n\nPATIENT MESSAGE: ${text}\n\nTASK:\nExemplify professionalism and clarity. Explain the clinical purpose and value briefly (max 3 sentences). Always use ₹.`
                 }
             } else {
                 if (isClinician) {
-                    prompt = `Clinician Inquiry: "${text}". If this is a greeting, respond briefly and professionally. Otherwise, provide a technical, evidence-based response focusing on the Prosto clinical/dental domain. STRICTLY use Indian Rupees (INR) with the ₹ symbol for any financial metrics. Limit response to at most 2 concise sentences.`
+                    prompt = `CLINICIAN INQUIRY: "${text}". Provide a professional, technical, and very concise medical/dental response. Response limit: 2 sentences. Currency: ₹.`
                 } else {
-                    prompt = `User says: "${text}". Provide a professional, meaningful, and very concise clinical response. STRICTLY express all currency figures in Indian Rupees (INR) using the ₹ symbol (max 3 sentences).`
+                    prompt = `PATIENT INQUIRY: "${text}". Provide a meaningful, professional, and very concise clinical response. Response limit: 3 sentences. Currency: ₹.`
                 }
             }
 
-            const res = await api.post('/explain_cost_ai', { userPrompt: prompt })
+            const res = await api.post('/web/explain_cost_ai', { userPrompt: prompt })
             const explanation = res.data?.data?.explanation || "I'm processing your request. Please try again."
 
             const botMsg = {

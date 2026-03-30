@@ -9,17 +9,37 @@ Thumbs.db
 
 # Node.js
 node_modules/
+dist/
+dist-ssr/
+build/
+out/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+pnpm-debug.log*
+lerna-debug.log*
+# .env (Uncomment if needed, currently kept per user request)
+# .env.* 
+!.env.example
+.cache/
+.eslintcache
+.stylelintcache
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.env/
+bin/
+lib/
+lib64/
+include/
+share/
 
 # Xcode
-build/
 DerivedData/
 *.xcodeproj/project.xcworkspace/xcuserdata/
 *.xcodeproj/xcuserdata/
@@ -38,3 +58,39 @@ DerivedData/
 # Dependency directories
 Pods/
 Frameworks/
+
+# Editor directories and files
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.suo
+*.sln
+*.sw?
+
+# Miscellaneous
+logs/
+*.log
+tmp/
+temp/
+coverage/
+.DS_Store
+*.orig
+*.bak
+
+# Project specific experimental artifacts
+Frontend/=
+Frontend/console.log*
+Frontend/fix_output.txt
+Frontend/code.replace
+
+# AI Models & Large Files
+server/models/Xenova/
+**/Xenova/
+*.onnx
+*.onnx_data*
+*.bin
+*.model
+*.pth
+*.h5
+*.weights
+# (Avoid global *.json ignore as it matches package.json)

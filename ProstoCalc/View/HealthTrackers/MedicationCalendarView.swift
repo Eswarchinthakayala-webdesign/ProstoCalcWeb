@@ -24,7 +24,7 @@ struct MedicationCalendarView: View {
                         Button(action: { dismiss() }) {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 18, weight: .semibold))
-                                .foregroundColor(.primary)
+                                .foregroundColor(.teal)
                         }
                         Spacer()
                     }
@@ -115,7 +115,7 @@ struct MedicationCalendarView: View {
         HStack {
             Button(action: { changeMonth(by: -1) }) {
                 Image(systemName: "chevron.left.circle.fill")
-                    .foregroundColor(.blue)
+                    .foregroundColor(.teal)
                     .font(.title2)
             }
             Spacer()

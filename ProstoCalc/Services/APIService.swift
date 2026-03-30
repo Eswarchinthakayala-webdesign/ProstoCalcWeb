@@ -2,7 +2,7 @@ import Foundation
 
 struct APIService {
     // Change this URL to your local server IP if testing on actual device
-    static let baseURL = "http://172.25.85.212:3000"
+    static let baseURL = "http://172.25.84.86:3000"
 
     
     enum APIError: Error, LocalizedError {
@@ -25,7 +25,7 @@ struct APIService {
         performRequest(endpoint: "signup_dentist", data: data) { result in
             switch result {
             case .success(let json):
-                completion(.success(json["message"] as? String ?? "Success"))
+                completion(.success(json["message"] as? String ?? "Success̵̊"))
             case .failure(let error):
                 completion(.failure(error))
             }
@@ -437,9 +437,11 @@ struct APIService {
         }
     }
 
-    // MARK: - AI Chat History
-    static func saveAIChat(userId: String, role: String, message: String, response: String, completion: @escaping (Result<Bool, APIError>) -> Void) {
-        let endpoint = "ai_chat_history?user_id=\(userId)&role=\(role)"
+    // MARK: - AI Chat History & Sessions
+    static func saveAIChat(userId: String, role: String, sessionId: Int?, message: String, response: String, completion: @escaping (Result<Bool, APIError>) -> Void) {
+        var endpoint = "ai_chat_history?user_id=\(userId)&role=\(role)"
+        if let sId = sessionId { endpoint += "&session_id=\(sId)" }
+        
         let data: [String: Any] = [
             "message": message,
             "response": response
@@ -455,8 +457,9 @@ struct APIService {
         }
     }
     
-    static func getAIChatHistory(userId: String, role: String, completion: @escaping (Result<[[String: Any]], APIError>) -> Void) {
-        let endpoint = "ai_chat_history?user_id=\(userId)&role=\(role)"
+    static func getAIChatHistory(userId: String, role: String, sessionId: Int? = nil, completion: @escaping (Result<[[String: Any]], APIError>) -> Void) {
+        var endpoint = "ai_chat_history?user_id=\(userId)&role=\(role)"
+        if let sId = sessionId { endpoint += "&session_id=\(sId)" }
         
         performGetRequest(endpoint: endpoint) { result in
             if case .success(let data) = result, let array = data as? [[String: Any]] {
@@ -466,6 +469,57 @@ struct APIService {
             }
         }
     }
+    
+    static func getAISessions(userId: String, role: String, completion: @escaping (Result<[[String: Any]], APIError>) -> Void) {
+        let endpoint = "ai_sessions?user_id=\(userId)&role=\(role)"
+        performGetRequest(endpoint: endpoint) { result in
+            if case .success(let data) = result, let array = data as? [[String: Any]] {
+                completion(.success(array))
+            } else {
+                completion(.failure(.serverError("Failed to fetch sessions")))
+            }
+        }
+    }
+    
+    static func createAISession(userId: String, role: String, title: String, completion: @escaping (Result<Int, APIError>) -> Void) {
+        let data: [String: Any] = ["user_id": userId, "role": role, "title": title]
+        performRequest(endpoint: "ai_sessions", data: data) { result in
+            switch result {
+            case .success(let json):
+                if let resData = json["data"] as? [String: Any], let id = resData["session_id"] as? Int {
+                    completion(.success(id))
+                } else {
+                    completion(.failure(.serverError("Failed to create session")))
+                }
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
+    }
+    
+    static func updateSessionTitle(sessionId: Int, title: String, completion: @escaping (Result<String, APIError>) -> Void) {
+        let data: [String: Any] = ["session_id": sessionId, "title": title]
+        performRequest(endpoint: "update_session_title", data: data) { result in
+            switch result {
+            case .success(let json):
+                completion(.success(json["message"] as? String ?? "Success"))
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
+    }
+    
+    static func deleteSession(sessionId: Int, completion: @escaping (Result<String, APIError>) -> Void) {
+        performRequest(endpoint: "delete_session", data: ["session_id": sessionId]) { result in
+            switch result {
+            case .success(let json):
+                completion(.success(json["message"] as? String ?? "Deleted"))
+            case .failure(let error):
+                completion(.failure(error))
+            }
+        }
+    }
+
     
     // MARK: - Cost Estimation & Explanation
     static func saveCostEstimation(data: [String: Any], completion: @escaping (Result<Int, APIError>) -> Void) {
@@ -567,6 +621,8 @@ struct APIService {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        // Increase timeout for AI models
+        request.timeoutInterval = 30 
         
         do {
             let jsonData = try JSONSerialization.data(withJSONObject: data, options: [])

@@ -1,7 +1,47 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const axios = require('axios');
+const { chatWithAI } = require('../utils/ai');
+const { Matrix, inverse } = require('ml-matrix');
+const { RandomForestRegression } = require('ml-random-forest');
+
+
+// Helper to parse features from explanation text
+function extractFeatures(text) {
+    const complexityMap = { 'Low': 1, 'Medium': 2, 'High': 3, '1': 1, '2': 2, '3': 3 };
+    const materialMap = { 'Standard': 1, 'Premium': 2, 'Biocompatible': 3, 'Bio-compatible': 3, '1': 1, '2': 2, '3': 3 };
+
+    let complexity = 2; // Default Medium
+    let material = 1; // Default Standard
+    let teeth = 1;
+
+    if (text) {
+        // Support Technical Tags (e.g. [MID: High] [MAT: Premium] [UNT: 3])
+        const midMatch = text.match(/\[MID:\s*(\w+)\]/i);
+        if (midMatch) complexity = complexityMap[midMatch[1]] || 2;
+
+        const matrMatch = text.match(/\[MAT:\s*([\w-]+)\]/i);
+        if (matrMatch) material = materialMap[matrMatch[1]] || 1;
+
+        const untMatch = text.match(/\[UNT:\s*(\d+)\]/i);
+        if (untMatch) teeth = parseInt(untMatch[1]);
+
+        // Fallback to legacy labels
+        if (!midMatch) {
+            const compMatch = text.match(/Complexity:\s*(Low|Medium|High)/i);
+            if (compMatch) complexity = complexityMap[compMatch[1]] || 2;
+        }
+        if (!matrMatch) {
+            const matMatch = text.match(/Material:\s*(Standard|Premium|Bio-compatible|Biocompatible)/i);
+            if (matMatch) material = materialMap[matMatch[1]] || 1;
+        }
+        if (!untMatch) {
+            const teethMatch = text.match(/(\d+)\s*tooth|teeth/i);
+            if (teethMatch) teeth = parseInt(teethMatch[1] || 1);
+        }
+    }
+    return [complexity, material, teeth];
+}
 
 // Get Treatment Catalog
 router.get('/get_treatment_catalog', async (req, res) => {
@@ -27,9 +67,34 @@ router.get('/get_treatment_catalog', async (req, res) => {
             effective_cost: parseFloat(r.effective_cost),
             custom_cost: r.custom_cost ? parseFloat(r.custom_cost) : null,
             default_cost: parseFloat(r.default_cost),
-            is_enabled: parseInt(r.is_enabled)
+            is_enabled: parseInt(r.is_enabled),
+            color_tag: r.color_tag || '#6366F1' // Include color_tag with default
         }));
         res.json({ status: 'success', data });
+    } catch (err) {
+        res.json({ status: 'error', message: err.message });
+    }
+});
+
+// Update Treatment Color Tag
+router.post('/update_color_tag', async (req, res) => {
+    const { treatment_id, color_tag } = req.body;
+    if (!treatment_id || !color_tag) {
+        return res.json({ status: 'error', message: 'Missing treatment_id or color_tag.' });
+    }
+
+    // Validate color format (hex color)
+    const isValidColor = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(color_tag);
+    if (!isValidColor) {
+        return res.json({ status: 'error', message: 'Invalid color format. Use hex color (e.g., #FF0000).' });
+    }
+
+    try {
+        await db.execute(
+            'UPDATE treatment_catalog SET color_tag = ? WHERE id = ?',
+            [color_tag, treatment_id]
+        );
+        res.json({ status: 'success', message: 'Color tag updated successfully.' });
     } catch (err) {
         res.json({ status: 'error', message: err.message });
     }
@@ -43,6 +108,7 @@ router.post('/calculate_ai_cost', async (req, res) => {
     }
 
     try {
+        // 1. Fetch Baseline Data
         const sql = `
             SELECT COALESCE(d.custom_cost, c.default_cost) as effective_cost 
             FROM treatment_catalog c 
@@ -52,6 +118,7 @@ router.post('/calculate_ai_cost', async (req, res) => {
         const [rows] = await db.execute(sql, [dentist_id, treatment_type]);
         const unit_price = rows.length > 0 ? parseFloat(rows[0].effective_cost) : 1000.0;
 
+        // 2. Rule-Based Calculation (Fallback)
         let multiplier = 1.0;
         if (complexity === 'Low') multiplier *= 0.9;
         else if (complexity === 'High') multiplier *= 1.25;
@@ -61,32 +128,129 @@ router.post('/calculate_ai_cost', async (req, res) => {
 
         const volume_discount = teeth_count > 1 ? 0.95 : 1.0;
         const raw_total = unit_price * teeth_count * multiplier * volume_discount;
-        const gst = raw_total * 0.05;
-        const final_total = raw_total + gst;
 
-        const justifications = [
-            `The proposed ${treatment_type} procedure for ${teeth_count} unit(s) is clinically indicated based on the ${complexity} level reported. The use of ${material} grade material ensures optimal long-term success.`,
-            `Critical Note: For ${teeth_count} teeth involving ${treatment_type}, our AI model suggests a focused follow-up after 48 hours to monitor tissue adaptation.`,
-            `Clinical Justification: The ${complexity} complexity necessitates a multi-session approach. ${material} materials were selected to prevent secondary inflammation.`
-        ];
-        const recommendations = [
-            "Post-op imaging recommended at 4 weeks.",
-            "Recommend sensitive-care oral hygiene kit.",
-            "Advised soft food diet for initial 72 hours."
-        ];
+        // 3. ML-Based Prediction: Random Forest Regressor
+        let ml_predicted_cost = null;
+        try {
+            const histSql = `
+                SELECT i.subtotal as item_cost, x.explanation_text 
+                FROM ai_cost_estimations e
+                JOIN ai_treatment_explanations x ON e.id = x.ai_cost_estimation_id
+                JOIN ai_cost_estimation_items i ON e.id = i.ai_cost_estimation_id
+                WHERE e.dentist_id = ? AND i.treatment_name = ?
+                ORDER BY e.created_at DESC LIMIT 150
+            `;
+            const [history] = await db.execute(histSql, [dentist_id, treatment_type]);
 
-        const explanation = justifications[Math.floor(Math.random() * justifications.length)];
-        const rec = recommendations[Math.floor(Math.random() * recommendations.length)];
+            if (history.length >= 8) { // Require slightly more data for Random Forest (8+ records)
+                const X_train = [];
+                const Y_train = [];
+
+                history.forEach(h => {
+                    const feats = extractFeatures(h.explanation_text);
+                    X_train.push(feats);
+                    Y_train.push(parseFloat(h.item_cost));
+                });
+
+                // Initialize Advanced Random Forest
+                const rf = new RandomForestRegression({
+                    nEstimators: 50,      // Number of trees
+                    maxFeatures: 1.0,     // Use all features
+                    replacement: true,    // Bootstrap sampling
+                    useSampleBagging: true
+                });
+
+                // Train the model
+                rf.train(X_train, Y_train);
+
+                // Predict for current request
+                const currentFeatures = extractFeatures(`Complexity: ${complexity}, Material: ${material}, ${teeth_count} teeth`);
+                const prediction = rf.predict([currentFeatures])[0];
+
+                if (prediction && prediction > 0) {
+                    ml_predicted_cost = prediction;
+                    console.log(`[RF-ML] Trained on ${history.length} records. Advanced Prediction: ${ml_predicted_cost}`);
+                }
+            }
+        } catch (mlErr) {
+            console.error("ML Random Forest Error:", mlErr.message);
+        }
+
+
+        // 4. Final Cost Decision (Weighted Average if ML is available)
+        let final_raw_cost = raw_total;
+        if (ml_predicted_cost && ml_predicted_cost > 0) {
+            // Give 30% weight to ML, 70% to rule-based
+            final_raw_cost = (raw_total * 0.7) + (ml_predicted_cost * 0.3);
+        }
+
+        const gst = final_raw_cost * 0.05;
+        const final_total = final_raw_cost + gst;
+
+        let explanation = "";
+        let rec = "";
+
+        try {
+            const { patient_name = 'Patient', dentist_name = 'Doctor' } = req.body;
+            const aiPrompt = `
+            Task: Generate a professional, short, and unique medical report for a dental procedure.
+            Procedure: ${treatment_type}
+            Details: ${teeth_count} tooth/teeth, Complexity: ${complexity}, Material: ${material}.
+            Total Estimated Cost: ₹${final_total.toFixed(0)}
+            
+            Personalization:
+            - Doctor Name: ${dentist_name}
+            - Patient Name: ${patient_name}
+            
+            Strict Rules:
+            - NO MARKDOWN (No **, no #, no -, no *).
+            - NO bold or italics.
+            - Plain text only.
+            - Professional clinical tone.
+            - Address the patient by name.
+            - Max 3-4 sentences.
+            - Unique clinical logic for this specific case.
+            - Append this EXACT metadata at the very end in brackets: [MID: ${complexity}] [MAT: ${material}] [UNT: ${teeth_count}]
+            `;
+
+            const aiExplanation = await chatWithAI(aiPrompt);
+
+            if (aiExplanation) {
+                explanation = aiExplanation;
+                rec = "Please follow the clinical advice provided.";
+            }
+        } catch (aiErr) {
+            console.error("Puter AI Cost Estimation Error:", aiErr.message);
+        }
+
+        if (!explanation) {
+            const justifications = [
+                `The proposed ${treatment_type} procedure for ${teeth_count} unit(s) is clinically indicated based on the ${complexity} level reported. The use of ${material} grade material ensures optimal long-term success.`,
+                `Critical Note: For ${teeth_count} teeth involving ${treatment_type}, our AI model suggests a focused follow-up after 48 hours to monitor tissue adaptation.`,
+                `Clinical Justification: The ${complexity} complexity necessitates a multi-session approach. ${material} materials were selected to prevent secondary inflammation.`
+            ];
+            explanation = justifications[Math.floor(Math.random() * justifications.length)];
+        }
+
+        if (!rec) {
+            const recommendations = [
+                "Post-op imaging recommended at 4 weeks.",
+                "Recommend sensitive-care oral hygiene kit.",
+                "Advised soft food diet for initial 72 hours."
+            ];
+            rec = recommendations[Math.floor(Math.random() * recommendations.length)];
+        }
 
         res.json({
             status: "success",
             data: {
-                base_cost: parseFloat(raw_total.toFixed(2)),
+                base_cost: parseFloat(final_raw_cost.toFixed(2)),
                 gst: parseFloat(gst.toFixed(2)),
                 total_cost: parseFloat(final_total.toFixed(2)),
                 clinical_justification: explanation,
                 recommendation: rec,
-                engine_version: "ProstoAI-v2.1"
+                engine_version: ml_predicted_cost ? "ProstoAI-RF-v4.0 (RandomForest)" : "ProstoAI-v2.1"
+
             }
         });
     } catch (err) {
@@ -103,17 +267,34 @@ router.post('/update_treatment_costs', async (req, res) => {
 
     try {
         for (const t of treatments) {
-            const { treatment_id, custom_cost, is_enabled } = t;
-            // Check if exists
-            const [existing] = await db.execute('SELECT id FROM dentist_treatment_costs WHERE dentist_id = ? AND treatment_id = ?', [dentist_id, treatment_id]);
+            const { treatment_id, name, category, custom_cost, is_enabled, color_tag, default_cost } = t;
+            
+            let finalTreatmentId = treatment_id;
+            
+            // Handle new treatments (treatment_id = 0 or null)
+            if (!treatment_id || treatment_id === 0) {
+                // First, create the treatment in treatment_catalog
+                const [newResult] = await db.execute(
+                    'INSERT INTO treatment_catalog (name, category, default_cost, color_tag) VALUES (?, ?, ?, ?)',
+                    [name || 'Unknown Treatment', category || 'GENERAL', default_cost || custom_cost || 0, color_tag || '808080']
+                );
+                finalTreatmentId = newResult.insertId;
+                console.log(`[update_treatment_costs] Created new treatment in catalog: ${name}, ID: ${finalTreatmentId}`);
+            }
+            
+            // Check if exists in dentist_treatment_costs
+            const [existing] = await db.execute('SELECT dentist_id FROM dentist_treatment_costs WHERE dentist_id = ? AND treatment_id = ?', [dentist_id, finalTreatmentId]);
             if (existing.length > 0) {
-                await db.execute('UPDATE dentist_treatment_costs SET custom_cost = ?, is_enabled = ? WHERE dentist_id = ? AND treatment_id = ?', [custom_cost, is_enabled, dentist_id, treatment_id]);
+                await db.execute('UPDATE dentist_treatment_costs SET custom_cost = ?, is_enabled = ? WHERE dentist_id = ? AND treatment_id = ?', [custom_cost, is_enabled, dentist_id, finalTreatmentId]);
+                console.log(`[update_treatment_costs] Updated existing cost for treatment ID: ${finalTreatmentId}`);
             } else {
-                await db.execute('INSERT INTO dentist_treatment_costs (dentist_id, treatment_id, custom_cost, is_enabled) VALUES (?, ?, ?, ?)', [dentist_id, treatment_id, custom_cost, is_enabled]);
+                await db.execute('INSERT INTO dentist_treatment_costs (dentist_id, treatment_id, custom_cost, is_enabled) VALUES (?, ?, ?, ?)', [dentist_id, finalTreatmentId, custom_cost, is_enabled]);
+                console.log(`[update_treatment_costs] Inserted new cost for treatment ID: ${finalTreatmentId}`);
             }
         }
         res.json({ status: 'success', message: 'Costs updated successfully.' });
     } catch (err) {
+        console.error("[update_treatment_costs] Error:", err.message);
         res.json({ status: 'error', message: err.message });
     }
 });
@@ -129,12 +310,32 @@ router.post('/save_cost_estimation', async (req, res) => {
     try {
         await conn.beginTransaction();
 
-        // 1. Insert Estimation
-        const [estResult] = await conn.execute(
-            'INSERT INTO ai_cost_estimations (user_id, patient_id, dentist_id, treatment_plan_id, mode, total_estimated_cost, confidence_score) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [user_id || null, patient_id || null, dentist_id || null, treatment_plan_id || null, mode || 'quick', total_cost, confidence || 1.0]
-        );
-        const estimationId = estResult.insertId;
+        // 1. Upsert Estimation
+        let estimationId;
+        if (treatment_plan_id) {
+            const [existing] = await conn.execute(
+                'SELECT id FROM ai_cost_estimations WHERE treatment_plan_id = ? ORDER BY id DESC LIMIT 1',
+                [treatment_plan_id]
+            );
+            if (existing.length > 0) {
+                estimationId = existing[0].id;
+                await conn.execute(
+                    'UPDATE ai_cost_estimations SET user_id = ?, patient_id = ?, dentist_id = ?, mode = ?, total_estimated_cost = ?, confidence_score = ? WHERE id = ?',
+                    [user_id || null, patient_id || null, dentist_id || null, mode || 'quick', total_cost, confidence || 1.0, estimationId]
+                );
+                // Clear old items and explanations to re-insert
+                await conn.execute('DELETE FROM ai_cost_estimation_items WHERE ai_cost_estimation_id = ?', [estimationId]);
+                await conn.execute('DELETE FROM ai_treatment_explanations WHERE ai_cost_estimation_id = ?', [estimationId]);
+            }
+        }
+
+        if (!estimationId) {
+            const [estResult] = await conn.execute(
+                'INSERT INTO ai_cost_estimations (user_id, patient_id, dentist_id, treatment_plan_id, mode, total_estimated_cost, confidence_score) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [user_id || null, patient_id || null, dentist_id || null, treatment_plan_id || null, mode || 'quick', total_cost, confidence || 1.0]
+            );
+            estimationId = estResult.insertId;
+        }
 
         // 2. Insert Items
         if (items && items.length > 0) {
@@ -229,12 +430,32 @@ router.post('/create_treatment_plan', async (req, res) => {
         const total_cost = items.reduce((sum, i) => sum + parseFloat(i.cost), 0);
         const ai_explanation = input_ai_explanation || `Based on the selected procedures (${items.length} items), the estimated cost of ₹${total_cost.toLocaleString()} covers local anesthesia, clinical preparation, and follow-up support.`;
 
-        const [plan_result] = await conn.execute(`
-            INSERT INTO treatment_plans (dentist_id, patient_id, request_id, total_cost, ai_explanation, clinical_notes, share_cost_details, share_ai_explanation, status) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `, [dentist_id, patient_id || null, request_id || null, total_cost, ai_explanation, clinical_notes, share_cost_details ? 1 : 0, share_ai_explanation ? 1 : 0, status]);
+        let plan_id;
+        if (request_id && request_id !== 0) {
+            const [existing] = await conn.execute(
+                'SELECT id FROM treatment_plans WHERE request_id = ? ORDER BY id DESC LIMIT 1',
+                [request_id]
+            );
+            if (existing.length > 0) {
+                plan_id = existing[0].id;
+                await conn.execute(`
+                    UPDATE treatment_plans 
+                    SET dentist_id = ?, patient_id = ?, total_cost = ?, ai_explanation = ?, clinical_notes = ?, share_cost_details = ?, share_ai_explanation = ?, status = ?
+                    WHERE id = ?
+                `, [dentist_id, patient_id || null, total_cost, ai_explanation, clinical_notes, share_cost_details ? 1 : 0, share_ai_explanation ? 1 : 0, status, plan_id]);
 
-        const plan_id = plan_result.insertId;
+                // Clear old items to re-insert fresh
+                await conn.execute('DELETE FROM treatment_plan_items WHERE plan_id = ?', [plan_id]);
+            }
+        }
+
+        if (!plan_id) {
+            const [plan_result] = await conn.execute(`
+                INSERT INTO treatment_plans (dentist_id, patient_id, request_id, total_cost, ai_explanation, clinical_notes, share_cost_details, share_ai_explanation, status) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [dentist_id, patient_id || null, request_id || null, total_cost, ai_explanation, clinical_notes, share_cost_details ? 1 : 0, share_ai_explanation ? 1 : 0, status]);
+            plan_id = plan_result.insertId;
+        }
 
         for (const item of items) {
             const t_id = (item.treatment_id && item.treatment_id !== 0) ? item.treatment_id : null;
@@ -309,7 +530,7 @@ router.get('/get_treatment_plan', async (req, res) => {
             const actualPlanId = plan.plan_id || plan.id;
             const [item_rows] = await db.execute(`
                 SELECT i.*, COALESCE(i.treatment_name, t.name, 'AI Estimated Treatment') as name, 
-                i.cost_override as cost, t.category 
+                i.cost_override as cost, t.category, t.color_tag
                 FROM treatment_plan_items i 
                 LEFT JOIN treatment_catalog t ON i.treatment_id = t.id 
                 WHERE i.plan_id = ?
@@ -382,21 +603,5 @@ router.post('/update_plan_notes', async (req, res) => {
     }
 });
 
-// Explain Cost AI
-router.post('/explain_cost_ai', async (req, res) => {
-    const { userPrompt } = req.body;
-    if (!userPrompt) return res.json({ status: 'error', message: 'userPrompt required' });
-
-    try {
-        const response = await axios.post("https://prosto-calc.vercel.app/api/explain-cost", { userPrompt });
-        if (response.data && response.data.result) {
-            res.json({ status: 'success', data: { explanation: response.data.result } });
-        } else {
-            res.json({ status: 'success', data: response.data });
-        }
-    } catch (err) {
-        res.json({ status: 'error', message: err.message });
-    }
-});
 
 module.exports = router;

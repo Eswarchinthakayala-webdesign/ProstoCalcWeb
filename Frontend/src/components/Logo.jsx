@@ -3,24 +3,22 @@ import { Stethoscope } from 'lucide-react'
 const Logo = ({ className = '', theme = 'light', variant = 'default' }) => {
   const isDark = theme === 'dark'
   const titleColor = isDark ? 'text-white' : 'text-slate-900'
-  const highlightColor = isDark ? 'text-blue-400' : 'text-blue-600'
   
-  // Gradient logic based on variant
-  const gradientClass = variant === 'patient' 
-    ? 'from-blue-600 to-cyan-600' // Blue gradient for patients
-    : 'from-cyan-500 to-teal-400' // Cyan/Teal gradient for dentists (or default)
-    
-  // Default to blue-cyan if not explicitly patient or dentist to match previous default
-  const finalGradient = variant === 'patient' 
-    ? 'bg-gradient-to-br from-blue-600 to-blue-500' // Patient: Blue Gradient
-    : (variant === 'dentist' ? 'bg-gradient-to-br from-cyan-500 to-cyan-400' : 'bg-gradient-to-br from-blue-600 to-cyan-500') // Dentist: Cyan Gradient
-
+  // Decide which SVG and highlight color to use based on variant
+  const isDentist = variant === 'dentist'
+  const logoSrc = isDentist ? '/logo-teal.svg' : '/logo.svg'
+  const highlightColor = isDentist ? 'text-teal-500' : 'text-blue-600'
+  const logoBg = isDentist ? 'bg-white border-teal-100 shadow-teal-500/10' : 'bg-white border-slate-100 shadow-blue-500/10'
 
   return (
     <div className={`flex items-center gap-3 select-none ${className}`}>
-      {/* Icon Circle */}
-      <div className={`w-10 h-10 md:w-12 md:h-12 ${finalGradient} rounded-full flex items-center justify-center shadow-lg shadow-blue-500/20`}>
-        <Stethoscope className="w-5 h-5 md:w-6 md:h-6 text-white" strokeWidth={2.5} />
+      {/* Icon Container */}
+      <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center border shadow-lg transition-all overflow-hidden ${logoBg}`}>
+        <img 
+          src={logoSrc} 
+          alt="ProstoCalc Logo" 
+          className="w-7 h-7 md:w-8 md:h-8 object-contain" 
+        />
       </div>
 
       {/* Text Container */}
@@ -28,6 +26,9 @@ const Logo = ({ className = '', theme = 'light', variant = 'default' }) => {
         <h1 className={`text-xl md:text-2xl font-black tracking-tight ${titleColor} leading-none`}>
           Prosto<span className={highlightColor}>Calc</span>
         </h1>
+        <span className={`text-[8px] font-bold tracking-[0.2em] uppercase mt-1 ${isDark ? 'text-white/40' : 'text-slate-400'}`}>
+          {isDentist ? 'Clinical Engine' : 'Patient Portal'}
+        </span>
       </div>
     </div>
   )

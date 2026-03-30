@@ -99,6 +99,9 @@ struct ConsultationOverviewView: View {
                 Button(action: { dismiss() }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.teal)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color.white.opacity(0.8)))
                 }
             }
             ToolbarItem(placement: .principal) {
@@ -108,7 +111,7 @@ struct ConsultationOverviewView: View {
                     .foregroundColor(.secondary)
             }
         }
-        .sheet(isPresented: $showChat) {
+        .fullScreenCover(isPresented: $showChat) {
             SecureChatView(
                 chatId: chatId,
                 requestId: requestId,
@@ -121,6 +124,8 @@ struct ConsultationOverviewView: View {
                 TreatmentPlanBuilderView(
                     dentistId: dentistId,
                     patientId: patientId,
+                    patientName: patientName,
+                    dentistName: dentistName,
                     requestId: requestId
                 )
             } else {
@@ -131,13 +136,13 @@ struct ConsultationOverviewView: View {
                 }
             }
         }
-        .sheet(isPresented: $showTimeline) {
+        .fullScreenCover(isPresented: $showTimeline) {
             TreatmentTimelineView(requestId: requestId, isDentist: role == "DENTIST")
         }
         .fullScreenCover(isPresented: $showNotes) {
             PremiumNotesView(requestId: requestId, notes: $notes)
         }
-        .sheet(isPresented: $showHabitAnalyzer) {
+        .fullScreenCover(isPresented: $showHabitAnalyzer) {
             NavigationStack {
                 HabitImpactAnalyzerView(patientId: patientId, patientName: patientName, dentistId: dentistId)
             }
@@ -194,220 +199,395 @@ struct ConsultationOverviewView: View {
     }
     
     private var headerSection: some View {
-        VStack(spacing: 15) {
-            ZStack {
-                Circle()
-                    .fill(Color.teal.opacity(0.1))
-                    .frame(width: 80, height: 80)
+        VStack(spacing: 25) {
+            // 1. Profile Identity Section
+            VStack(spacing: 16) {
+                ZStack {
+                    // Outer Glow matching the Dental Background
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [.teal.opacity(0.15), .teal.opacity(0.05)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 90, height: 90)
+                    
+                    // Professional Avatar with Border
+                    ZStack {
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: 70, height: 70)
+                            .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+                        
+                        Image(systemName: "person.crop.circle.fill")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 62, height: 62)
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundColor(.teal)
+                    }
+                }
                 
-                Image(systemName: "person.circle.fill")
-                    .resizable()
-                    .frame(width: 60, height: 60)
-                    .foregroundColor(.teal)
+                VStack(spacing: 4) {
+                    Text(role == "DENTIST" ? patientName : dentistName)
+                        .font(.system(size: 26, weight: .black, design: .rounded))
+                        .foregroundColor(.primary)
+                    
+                    HStack(spacing: 8) {
+                        Text(role == "DENTIST" ? "CLINICAL PATIENT" : "HEALTHCARE PROVIDER")
+                            .font(.system(size: 10, weight: .black))
+                            .tracking(1.5)
+                            .foregroundColor(.secondary)
+                        
+                        Text("•")
+                            .foregroundColor(.teal.opacity(0.5))
+                        
+                        Text("ID: #\(requestId)")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(.teal)
+                    }
+                }
             }
             
-            VStack(spacing: 4) {
-                Text(role == "DENTIST" ? patientName : dentistName)
-                    .font(.system(size: 24, weight: .black, design: .rounded))
-                    .foregroundColor(.dentalDarkBlue)
-                
-                Text(role == "DENTIST" ? "Patient Record" : "Healthcare Provider")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(.secondary)
-            }
-            
-            VStack(spacing: 12) {
+            // 2. Status & Appointment Quick-View
+            VStack(spacing: 20) {
+                // Status Badge Row
                 HStack {
                     let vStatus = existingPlan?["visit_status"] as? String
                     let isRescheduled = existingPlan?["rescheduled_from"] != nil
                     
-                    let displayLabel: String = {
-                        if let vs = vStatus {
-                            switch vs {
-                            case "scheduled": return isRescheduled ? "RESCHEDULED" : "ON SCHEDULE"
-                            case "arrived": return "PATIENT ARRIVED"
-                            case "in_progress": return "IN CHAIR"
-                            case "visited": return "VISIT COMPLETED"
-                            case "postponed": return "POSTPONED"
-                            case "not_visited": return "NO SHOW"
-                            case "cancelled": return "CANCELLED"
-                            default: return vs.uppercased()
-                            }
-                        }
-                        return status
-                    }()
+                    // Logic derived from displayLabel and displayColor in original code
+                    let (label, color) = getStatusDetails(status: vStatus, isRescheduled: isRescheduled)
                     
-                    let displayColor: Color = {
-                        if let vs = vStatus {
-                            switch vs {
-                            case "scheduled": return isRescheduled ? .indigo : .blue
-                            case "arrived": return .blue
-                            case "in_progress": return .purple
-                            case "visited": return .green
-                            case "postponed": return .orange
-                            case "not_visited": return .red
-                            case "cancelled": return .gray
-                            default: return .gray
-                            }
-                        }
-                        return getStatusColor()
-                    }()
-
-                    Text(displayLabel)
-                        .font(.system(size: 10, weight: .black))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(displayColor.opacity(0.1))
-                        .foregroundColor(displayColor)
-                        .clipShape(Capsule())
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(color)
+                            .frame(width: 8, height: 8)
+                        
+                        Text(label)
+                            .font(.system(size: 10, weight: .black))
+                            .tracking(0.5)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(color.opacity(0.1))
+                    .foregroundColor(color)
+                    .clipShape(Capsule())
                     
-                    Text("ID: #\(requestId)")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.secondary)
+                    Spacer()
+                    
+                    // Minimalist "Registry" Pill Accent
+                    Capsule()
+                        .fill(Color.teal.opacity(0.2))
+                        .frame(width: 24, height: 4)
                 }
                 
+                // Appointment Detail Card
                 if let date = existingPlan?["scheduled_date"] as? String, !date.isEmpty {
                     let vStatus = existingPlan?["visit_status"] as? String
-                    let appDetails: (label: String, color: Color) = {
-                        let formatter = DateFormatter()
-                        formatter.dateFormat = "yyyy-MM-dd"
-                        let now = Calendar.current.startOfDay(for: Date())
-                        let appDate = formatter.date(from: date) ?? now
-                        
-                        if vStatus == "visited" {
-                            return ("LAST VISIT", .green)
-                        } else if vStatus == "postponed" {
-                            return ("POSTPONED SLOT", .orange)
-                        } else if appDate < now {
-                            return ("PAST APPOINTMENT", .secondary)
-                        } else if appDate == now {
-                            return ("CURRENT APPOINTMENT", .blue)
-                        } else {
-                            return ("NEXT APPOINTMENT", .blue)
-                        }
-                    }()
+                    let appDetails = getAppointmentMeta(date: date, vStatus: vStatus)
                     
-                    HStack(spacing: 12) {
-                        Image(systemName: vStatus == "visited" ? "checkmark.seal.fill" : "calendar.badge.clock")
-                            .font(.system(size: 14))
-                            .foregroundColor(appDetails.color)
+                    HStack(spacing: 15) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(appDetails.color.opacity(0.1))
+                                .frame(width: 44, height: 44)
+                            
+                            Image(systemName: vStatus == "visited" ? "checkmark.seal.fill" : "calendar.badge.clock")
+                                .font(.system(size: 18))
+                                .foregroundColor(appDetails.color)
+                        }
                         
                         VStack(alignment: .leading, spacing: 2) {
                             Text(appDetails.label)
                                 .font(.system(size: 9, weight: .black))
-                                .foregroundColor(.secondary)
+                                .foregroundColor(.secondary.opacity(0.7))
                                 .tracking(1)
                             
-                            Text("\(date.formattedDate()) @ \( (existingPlan?["scheduled_time"] as? String ?? "TBD").formattedTime() )")
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
-                                .foregroundColor(.dentalDarkBlue)
+                            Text("\(date.formattedDate()) @ \((existingPlan?["scheduled_time"] as? String ?? "TBD").formattedTime())")
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundColor(.primary)
                         }
+                        
+                        Spacer()
                     }
-                    .padding(.top, 5)
+                    .padding(12)
+                    .background(Color.white.opacity(0.5))
+                    .cornerRadius(16)
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.black.opacity(0.05), lineWidth: 1))
                 }
             }
             
-            // Professional Postponement Message
+            // 3. Professional Adjustment Alert (Postponement)
             if let originalDate = existingPlan?["original_date"] as? String {
-                VStack(spacing: 12) {
-                    Divider().background(Color.orange.opacity(0.1))
-                    
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            Image(systemName: "clock.arrow.2.circlepath")
-                                .font(.system(size: 12))
-                            Text("SCHEDULE ADJUSTMENT")
-                                .font(.system(size: 10, weight: .black))
-                                .tracking(1)
-                        }
-                        .foregroundColor(.orange)
-                        
-                        Text("This visit was postponed from its original slot on \(originalDate.formattedDate()).")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(.secondary)
-                        
-                        if let reason = existingPlan?["postpone_reason"] as? String, !reason.isEmpty {
-                            Text(reason)
-                                .font(.system(size: 10, weight: .bold))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(Color.orange.opacity(0.08))
-                                .foregroundColor(.orange)
-                                .cornerRadius(6)
-                                .padding(.top, 2)
-                        }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "clock.arrow.2.circlepath")
+                            .font(.system(size: 12, weight: .bold))
+                        Text("SCHEDULE ADJUSTMENT")
+                            .font(.system(size: 9, weight: .black))
+                            .tracking(1)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundColor(.orange)
+                    
+                    Text("Postponed from original slot on \(originalDate.formattedDate()).")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.secondary)
+                    
+                    if let reason = existingPlan?["postpone_reason"] as? String, !reason.isEmpty {
+                        Text(reason)
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.orange.opacity(0.1))
+                            .foregroundColor(.orange)
+                            .cornerRadius(8)
+                    }
                 }
-                .padding(.top, 10)
+                .padding(15)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.orange.opacity(0.03))
+                .cornerRadius(16)
+              
             }
         }
-        .padding(30)
+        .padding(25)
         .frame(maxWidth: .infinity)
-        .background(Color.white.opacity(0.7))
-        .cornerRadius(30)
-        .shadow(color: .black.opacity(0.05), radius: 20, x: 0, y: 10)
-        .padding(.horizontal)
+        .background(
+            ZStack {
+                // Glass Surface
+                RoundedRectangle(cornerRadius: 32)
+                    .fill(Color.white.opacity(0.8))
+                
+                // Subtle Teal Glow to match background
+                RoundedRectangle(cornerRadius: 32)
+                    .stroke(
+                        LinearGradient(
+                            colors: [.teal.opacity(0.2), .clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.5
+                    )
+            }
+        )
+        .shadow(color: Color.black.opacity(0.04), radius: 20, x: 0, y: 10)
+        .padding(.horizontal, 16)
+    }
+
+    // MARK: - Refactored Helpers for Design Cleanliness
+
+    private func getStatusDetails(status: String?, isRescheduled: Bool) -> (String, Color) {
+        guard let vs = status else { return ("UNKNOWN", .gray) }
+        switch vs {
+        case "scheduled": return (isRescheduled ? "RESCHEDULED" : "ON SCHEDULE", isRescheduled ? .indigo : .blue)
+        case "arrived": return ("PATIENT ARRIVED", .blue)
+        case "in_progress": return ("IN CHAIR", .purple)
+        case "visited": return ("VISIT COMPLETED", .green)
+        case "postponed": return ("POSTPONED", .orange)
+        case "not_visited": return ("NO SHOW", .red)
+        case "cancelled": return ("CANCELLED", .gray)
+        default: return (vs.uppercased(), .gray)
+        }
+    }
+
+    private func getAppointmentMeta(date: String, vStatus: String?) -> (label: String, color: Color) {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let now = Calendar.current.startOfDay(for: Date())
+        let appDate = formatter.date(from: date) ?? now
+        
+        if vStatus == "visited" { return ("LAST VISIT", .green) }
+        if vStatus == "postponed" { return ("POSTPONED SLOT", .orange) }
+        if appDate < now { return ("PAST APPOINTMENT", .secondary) }
+        if appDate == now { return ("CURRENT APPOINTMENT", .blue) }
+        return ("NEXT APPOINTMENT", .blue)
     }
     
     private func overviewTile(title: String, subtitle: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 15) {
-                ZStack {
-                    Circle()
-                        .fill(color.opacity(0.1))
-                        .frame(width: 40, height: 40)
+        Button(action: {
+            // Haptic feedback for a premium feel
+            let impact = UIImpactFeedbackGenerator(style: .medium)
+            impact.impactOccurred()
+            action()
+        }) {
+            VStack(alignment: .leading, spacing: 18) {
+                // 1. Header: Icon Backdrop & Modern Pill Accent
+                HStack(alignment: .top) {
+                    ZStack {
+                        Circle()
+                            .fill(color.opacity(0.12))
+                            .frame(width: 42, height: 42)
+                        
+                        Image(systemName: icon)
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(color)
+                    }
                     
-                    Image(systemName: icon)
-                        .foregroundColor(color)
-                        .font(.system(size: 18, weight: .bold))
+                    Spacer()
+                    
+                    // The signature "Registry" pill accent
+                    Capsule()
+                        .fill(color.opacity(0.2))
+                        .frame(width: 24, height: 4)
                 }
                 
-                VStack(alignment: .leading, spacing: 2) {
+                // 2. Data Content
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
+                        .font(.system(size: 18, weight: .black, design: .rounded))
                         .foregroundColor(.primary)
+                        .lineLimit(1)
                     
-                    Text(subtitle)
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.secondary)
+                    Text(subtitle.uppercased())
+                        .font(.system(size: 9, weight: .heavy))
+                        .tracking(1.2)
+                        .foregroundColor(.secondary.opacity(0.7))
                 }
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white)
-            .cornerRadius(24)
-            .shadow(color: color.opacity(0.1), radius: 10, x: 0, y: 5)
+            .background(
+                ZStack {
+                    // High-end glassmorphism surface
+                    RoundedRectangle(cornerRadius: 24)
+                        .fill(Color.white)
+                    
+                    // Subtle gradient depth
+                    RoundedRectangle(cornerRadius: 24)
+                        .fill(
+                            LinearGradient(
+                                colors: [color.opacity(0.05), .clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    
+                    // Refined border stroke
+                    RoundedRectangle(cornerRadius: 24)
+                        .stroke(color.opacity(0.15), lineWidth: 1)
+                }
+            )
+            // Soft shadow to match the registry dashboard depth
+            .shadow(color: Color.black.opacity(0.04), radius: 12, x: 0, y: 6)
         }
         .buttonStyle(PlainButtonStyle())
+        .contentShape(Rectangle()) // Ensures the whole tile is tappable
     }
     
     private var infoSection: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            Text("QUICK STATS")
-                .font(.system(size: 10, weight: .black))
-                .tracking(1)
-                .foregroundColor(.secondary)
-            
-            let items = existingPlan?["items"] as? [[String: Any]] ?? []
-            let totalCost: Double = items.reduce(0.0) { acc, item in 
-                let costStr = String(describing: item["cost"] ?? "0")
-                return acc + (Double(costStr) ?? 0.0)
+            VStack(alignment: .leading, spacing: 20) {
+                // 1. Section Header with Clinical Icon
+                HStack(spacing: 8) {
+                    Image(systemName: "chart.pie.fill")
+                        .font(.system(size: 12))
+                        .foregroundColor(.teal)
+                    
+                    Text("QUICK INSIGHTS")
+                        .font(.system(size: 10, weight: .black))
+                        .tracking(1.5)
+                        .foregroundColor(.teal.opacity(0.8))
+                    
+                    Spacer()
+                    
+                    Text("Live Data")
+                        .font(.system(size: 8, weight: .bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.teal.opacity(0.1))
+                        .cornerRadius(5)
+                        .foregroundColor(.teal)
+                }
+                .padding(.horizontal, 5)
+                
+                let items = existingPlan?["items"] as? [[String: Any]] ?? []
+                let totalCost: Double = items.reduce(0.0) { acc, item in
+                    let costStr = String(describing: item["cost"] ?? "0")
+                    return acc + (Double(costStr) ?? 0.0)
+                }
+                let totalSessions: Int = items.count
+                
+                // 2. Grid-style Stat Items
+                HStack(spacing: 12) {
+                    statInsightItem(
+                        label: "SESSIONS",
+                        value: "\(totalSessions)",
+                        icon: "calendar.badge.clock",
+                        color: .teal
+                    )
+                    
+                    statInsightItem(
+                        label: "EST. TOTAL",
+                        value: "₹\(Int(totalCost))",
+                        icon: "indianrupeesign.circle.fill",
+                        color: .indigo
+                    )
+                    
+                    statInsightItem(
+                        label: "RISK LEVEL",
+                        value: totalCost > 10000 ? "MODERATE" : "LOW",
+                        icon: "exclamationmark.shield.fill",
+                        color: totalCost > 10000 ? .orange : .green
+                    )
+                }
             }
-            let totalSessions: Int = items.count > 0 ? items.count : 0
-            
-            HStack(spacing: 20) {
-                StatViewItem(label: "Sessions", value: "\(totalSessions)", color: .teal)
-                StatViewItem(label: "Est. Total", value: "₹\(Int(totalCost))", color: .indigo)
-                StatViewItem(label: "Risk", value: totalCost > 10000 ? "Moderate" : "Low", color: totalCost > 10000 ? .orange : .green)
-            }
+            .padding(20)
+            .background(
+                ZStack {
+                    // Glassmorphic background to match Registry
+                    RoundedRectangle(cornerRadius: 24)
+                        .fill(Color.white.opacity(0.7))
+                    
+                    RoundedRectangle(cornerRadius: 24)
+                        .stroke(Color.teal.opacity(0.1), lineWidth: 1)
+                }
+            )
+            .padding(.horizontal)
+            .shadow(color: Color.black.opacity(0.03), radius: 15, x: 0, y: 10)
         }
-        .padding(25)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.5))
-        .cornerRadius(24)
-        .padding(.horizontal)
-    }
+
+        // MARK: - Sub-component for individual insights
+        private func statInsightItem(label: String, value: String, icon: String, color: Color) -> some View {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    ZStack {
+                        Circle()
+                            .fill(color.opacity(0.1))
+                            .frame(width: 28, height: 28)
+                        Image(systemName: icon)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(color)
+                    }
+                    Spacer()
+                    Capsule()
+                        .fill(color.opacity(0.2))
+                        .frame(width: 15, height: 3)
+                }
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(value)
+                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .foregroundColor(.primary)
+                        .minimumScaleFactor(0.8)
+                        .lineLimit(1)
+                    
+                    Text(label)
+                        .font(.system(size: 7, weight: .heavy))
+                        .tracking(0.5)
+                        .foregroundColor(.secondary.opacity(0.7))
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.5))
+            .cornerRadius(16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(color.opacity(0.05), lineWidth: 1)
+            )
+        }
     
     private func getStatusColor() -> Color {
         switch status.uppercased() {
@@ -436,4 +616,5 @@ struct StatViewItem: View {
         }
     }
 }
+
 

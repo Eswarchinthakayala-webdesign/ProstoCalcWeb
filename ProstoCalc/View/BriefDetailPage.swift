@@ -5,7 +5,7 @@ struct BriefDetailPage: View {
     var profileData: [String: Any]
     var isDentist: Bool
     var isTabRoot: Bool = false
-    var onUpdate: () -> Void 
+    var onUpdate: () -> Void
     var onLogout: () -> Void
     var onBack: (() -> Void)? = nil
     @ObservedObject var exerciseService = ExerciseService.shared
@@ -28,7 +28,7 @@ struct BriefDetailPage: View {
                 VStack(spacing: 0) {
                     // Custom Header
                     HStack {
-                        Button(action: { 
+                        Button(action: {
                             if let onBack = onBack {
                                 onBack()
                             } else {
@@ -37,7 +37,7 @@ struct BriefDetailPage: View {
                         }) {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(.dentalDarkBlue)
+                                .foregroundColor(.teal)
                                 .frame(width: 44, height: 44)
                                 .background(Circle().fill(Color.white.opacity(0.8)))
                         }
@@ -234,43 +234,119 @@ struct ToothTheoryView: View {
     var isDentist: Bool = false
     
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
+            // 1. Background Grid Pattern
             DentalBackgroundView(animate: true, isDentist: isDentist)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 25) {
-                    Text("Theory of Dentition")
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
-                        .foregroundColor(.dentalDarkBlue)
-                    
-                    TheoryCard(title: "Dentition Type", value: meta.type, icon: "sparkles", isDentist: isDentist)
-                    TheoryCard(title: "Total Teeth count", value: "\(meta.total_teeth) Permanent", icon: "number", isDentist: isDentist)
-                    TheoryCard(title: "Numbering System", value: meta.system, icon: "list.number", isDentist: isDentist)
-                    
-                    VStack(alignment: .leading, spacing: 15) {
-                        Text("General Care Protocol")
-                            .font(.headline)
-                            .foregroundColor(.dentalDarkBlue)
+                .ignoresSafeArea()
+            
+            VStack(spacing: 0) {
+                // 2. Fixed Professional Header
+                customHeader
+                
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 24) {
                         
-                        Text("1. Mechanical Debridement: Twice daily brushing with fluoride paste.\n2. Chemical Control: pH neutral mouthwash.\n3. Nutritional Balance: High calcium, low refined glucose.")
-                            .font(.system(size: 15))
-                            .foregroundColor(.secondary)
-                            .lineSpacing(6)
+                        // Main Title Section (Matches AI Insights History style)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("AI CLINICAL THEORY")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .kerning(1.2)
+                                .foregroundColor(.teal)
+                            
+                            Text("Theory of Dentition")
+                                .font(.system(size: 28, weight: .bold, design: .rounded))
+                                .foregroundColor(Color(red: 0.1, green: 0.1, blue: 0.2))
+                        }
+                        .padding(.top, 10)
+                        
+                        // 3. Stat Cards Row (Horizontal scroll or Grid)
+                        VStack(spacing: 16) {
+                            TheoryCard(title: "DENTITION TYPE", value: meta.type, icon: "sparkles", isDentist: isDentist)
+                            TheoryCard(title: "TOTAL TEETH COUNT", value: "\(meta.total_teeth) Permanent", icon: "number", isDentist: isDentist)
+                            TheoryCard(title: "NUMBERING SYSTEM", value: meta.system, icon: "list.number", isDentist: isDentist)
+                        }
+                        
+                        // 4. Clinical Protocol Section (Record Card Style)
+                        clinicalProtocolCard
                     }
                     .padding(25)
-                    .background(Color.white.opacity(0.7))
-                    .cornerRadius(24)
                 }
-                .padding(25)
             }
         }
-        .navigationTitle("Clinical Theory")
-        .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button(action: { dismiss() }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .bold))
+        .navigationBarHidden(true)
+    }
+
+    // MARK: - Subviews
+
+    private var customHeader: some View {
+        HStack {
+            BackButton{
+                dismiss()
+            }
+            
+            Spacer()
+            
+            Text("Clinical Theory")
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundColor(.primary)
+            
+            Spacer()
+            
+            Color.clear.frame(width: 40, height: 40)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+    }
+
+    private var clinicalProtocolCard: some View {
+        HStack(spacing: 0) {
+            // Vertical Accent Bar
+            Rectangle()
+                .fill(Color.teal)
+                .frame(width: 4)
+            
+            VStack(alignment: .leading, spacing: 15) {
+                HStack {
+                    Text("GENERAL CARE PROTOCOL")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .kerning(1.2)
+                        .foregroundColor(.teal)
+                    Spacer()
+                    Image(systemName: "shield.checkerboard")
+                        .foregroundColor(.teal.opacity(0.5))
                 }
+                
+                VStack(alignment: .leading, spacing: 12) {
+                    protocolRow(num: "1", title: "Mechanical Debridement", desc: "Twice daily brushing with fluoride paste.")
+                    protocolRow(num: "2", title: "Chemical Control", desc: "pH neutral mouthwash.")
+                    protocolRow(num: "3", title: "Nutritional Balance", desc: "High calcium, low refined glucose.")
+                }
+            }
+            .padding(20)
+        }
+        .background(Color.white)
+        .cornerRadius(18)
+        .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 5)
+        .overlay(
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(Color.black.opacity(0.05), lineWidth: 1)
+        )
+    }
+
+    private func protocolRow(num: String, title: String, desc: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(num)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(.white)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(Color.teal.opacity(0.8)))
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 14, weight: .bold))
+                Text(desc)
+                    .font(.system(size: 13))
+                    .foregroundColor(.secondary)
             }
         }
     }
@@ -353,91 +429,196 @@ struct TeethCatalogView: View {
                 Button(action: { dismiss() }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.teal)
                 }
             }
         }
-        .sheet(item: $selectedTooth) { tooth in
+        // Changed to fullScreenCover to utilize the entire screen smoothly
+        .fullScreenCover(item: $selectedTooth) { tooth in
             ToothDetailSheet(tooth: tooth)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
         }
     }
 }
 
 struct ToothDetailSheet: View {
     let tooth: Tooth
+    @Environment(\.dismiss) var dismiss
     
     var body: some View {
         ZStack {
-            Color.white.ignoresSafeArea()
+            // Background
+            DentalBackgroundView(animate: true)
+                .ignoresSafeArea()
             
-            ScrollView {
-                VStack(alignment: .leading, spacing: 25) {
-                    // Header inside sheet
-                    HStack(spacing: 20) {
-                        ZStack {
-                            Circle()
-                                .fill(LinearGradient(colors: [Color(hex: "2F80ED"), Color(hex: "2DD4BF")], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 80, height: 80)
-                            
-                            Text("\(tooth.id)")
-                                .font(.system(size: 32, weight: .black, design: .rounded))
-                                .foregroundColor(.white)
-                        }
-                        
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(tooth.name)
-                                .font(.system(size: 24, weight: .bold, design: .rounded))
-                                .foregroundColor(.dentalDarkBlue)
-                            Text(tooth.type.uppercased())
-                                .font(.system(size: 12, weight: .black))
-                                .tracking(1)
-                                .foregroundColor(Color(hex: "2DD4BF"))
-                        }
+            VStack(spacing: 0) {
+                
+                // MARK: - Custom Header
+                HStack {
+                    Button(action: {
+                        dismiss()
+                    }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(.teal)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(Color.white.opacity(0.9)))
+                            .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 3)
                     }
-                    .padding(.top, 20)
                     
-                    VStack(spacing: 15) {
-                        DetailSection(title: "DESCRIPTION", content: tooth.description, icon: "info.circle.fill", color: Color(hex: "2F80ED"))
-                        DetailSection(title: "FUNCTION", content: tooth.function, icon: "gearshape.fill", color: Color(hex: "2DD4BF"))
-                        DetailSection(title: "PRECAUTIONS", content: tooth.precautions, icon: "exclamationmark.triangle.fill", color: .orange)
-                        DetailSection(title: "BRUSHING PROTOCOL", content: tooth.brushing_protocol, icon: "hand.raised.fill", color: .blue)
-                        DetailSection(title: "DIETARY ADVICE", content: tooth.dietary_advice, icon: "leaf.fill", color: .green)
-                    }
+                    Spacer()
+                    
+                    Text("Tooth Detail")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundColor(.dentalDarkBlue)
+                    
+                    Spacer()
+                    
+                    Color.clear.frame(width: 44, height: 44)
                 }
-                .padding(25)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                
+                // MARK: - Scroll Content
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 25) {
+                        
+                        // MARK: - Premium Tooth Header
+                        HStack(spacing: 20) {
+                            
+                            ZStack {
+                                Circle()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [Color(hex: "2F80ED"), Color(hex: "2DD4BF")],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                                    .frame(width: 90, height: 90)
+                                    .shadow(color: Color(hex: "2F80ED").opacity(0.3), radius: 15, x: 0, y: 8)
+                                
+                                Text("\(tooth.id)")
+                                    .font(.system(size: 34, weight: .black, design: .rounded))
+                                    .foregroundColor(.white)
+                            }
+                            
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(tooth.name)
+                                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                                    .foregroundColor(.dentalDarkBlue)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                
+                                Text(tooth.type.uppercased())
+                                    .font(.system(size: 12, weight: .black))
+                                    .tracking(1.2)
+                                    .foregroundColor(Color(hex: "2DD4BF"))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color(hex: "2DD4BF").opacity(0.15))
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        .padding(.top, 20)
+                        
+                        // MARK: - Clinical Sections
+                        VStack(spacing: 16) {
+                            DetailSection(title: "DESCRIPTION", content: tooth.description, icon: "info.circle.fill", color: Color(hex: "2F80ED"))
+                            DetailSection(title: "FUNCTION", content: tooth.function, icon: "gearshape.fill", color: Color(hex: "2DD4BF"))
+                            DetailSection(title: "PRECAUTIONS", content: tooth.precautions, icon: "exclamationmark.triangle.fill", color: .orange)
+                            DetailSection(title: "BRUSHING PROTOCOL", content: tooth.brushing_protocol, icon: "hand.raised.fill", color: .blue)
+                            DetailSection(title: "DIETARY ADVICE", content: tooth.dietary_advice, icon: "leaf.fill", color: .green)
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 40)
+                }
             }
         }
     }
 }
 
+struct CloseButton: View {
+    var action: () -> Void
+    @State private var isPressed = false
+    
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.left")   // ← Changed from xmark
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.teal)
+                .frame(width: 40, height: 40)
+                .background(
+                    Circle()
+                        .fill(Color.white.opacity(0.95))
+                )
+                .shadow(color: .black.opacity(0.05), radius: 6, x: 0, y: 3)
+                .scaleEffect(isPressed ? 0.9 : 1.0)
+                .animation(.easeInOut(duration: 0.15), value: isPressed)
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in isPressed = true }
+                .onEnded { _ in isPressed = false }
+        )
+    }
+}
 
 struct DetailSection: View {
     let title: String
     let content: String
     let icon: String
-    var color: Color = .teal
+    var color: Color = Color(red: 0/255, green: 190/255, blue: 210/255) // The Clinical Teal
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .foregroundColor(color)
-                Text(title)
-                    .font(.system(size: 11, weight: .black))
-                    .foregroundColor(color)
-                    .tracking(1)
-            }
+        HStack(spacing: 0) {
+            // 1. Signature Vertical Accent Bar
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [color, color.opacity(0.7)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 5)
             
-            Text(content)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundColor(.dentalDarkBlue.opacity(0.8))
-                .lineSpacing(4)
+            VStack(alignment: .leading, spacing: 14) {
+                // 2. Header with Icon and Bold Clinical Label
+                HStack(spacing: 8) {
+                    Image(systemName: icon)
+                        .font(.system(size: 12, weight: .bold))
+                    
+                    Text(title.uppercased())
+                        .font(.system(size: 10, weight: .black))
+                        .tracking(1.5)
+                }
+                .foregroundColor(color)
+                
+                // 3. Main Clinical Analysis Content
+                Text(content)
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundColor(.black.opacity(0.8))
+                    .lineSpacing(6)
+                    .fixedSize(horizontal: false, vertical: true)
+                
+                // 4. Monochrome Footer Divider (Matching the "Clinical Analysis" look)
+                VStack(alignment: .leading, spacing: 10) {
+                    Divider().opacity(0.5)
+                    
+                    Text("PROSTOCALC")
+                        .font(.system(size: 9, weight: .black))
+                        .foregroundColor(.gray.opacity(0.5))
+                        .tracking(1)
+                }
+                .padding(.top, 4)
+            }
+            .padding(20)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.6))
-        .cornerRadius(20)
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(color.opacity(0.1), lineWidth: 1))
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .shadow(color: Color.black.opacity(0.04), radius: 12, x: 0, y: 6)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
     }
 }

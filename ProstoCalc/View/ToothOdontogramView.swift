@@ -67,14 +67,14 @@ struct ToothOdontogramView: View {
         let yDepth = 55.0
         
         let normalizedIndex = Double(index)
-        let angle: Double
+        let _: Double
         
         if isUpper {
             // Upper: 1 (index 0) is Left-most in chart (angle PI), 16 (index 15) is Right-most (angle 0)
-            angle = .pi - (normalizedIndex / 15.0) * .pi
+            _ = .pi - (normalizedIndex / 15.0) * .pi
         } else {
             // Lower: 17 (index 0) is Right-most in chart (angle 0), 32 (index 15) is Left-most (angle PI)
-            angle = (normalizedIndex / 15.0) * .pi
+            _ = (normalizedIndex / 15.0) * .pi
         }
         
         let archFactor = pow(Double(index) - mid, 2)
@@ -283,4 +283,3 @@ struct OcclusalDetails: View {
         }
     }
 }
-

@@ -30,7 +30,9 @@ struct NotificationsView: View {
                     Button(action: { dismiss() }) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 20, weight: .bold))
-                            .foregroundColor(.dentalDarkBlue)
+                            .foregroundColor(.teal)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(Color.white.opacity(0.8)))
                     }
                     
                     Spacer()

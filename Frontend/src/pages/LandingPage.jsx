@@ -18,6 +18,7 @@ import {
   CarouselPrevious,
 } from "../components/ui/carousel"
 import Autoplay from "embla-carousel-autoplay"
+import { useTheme } from '../context/ThemeContext'
 
 import imgBanner from '../assets/banner/1.png'
 import imgAbout from '../assets/about/priority.png'
@@ -48,8 +49,6 @@ import imgFooterCall from '../assets/footer/calling.png'
 import imgFooterLocation from '../assets/footer/location.png'
 import imgFooterTime from '../assets/footer/time.png'
 
-const C = { darkBlue: '#0D2659', lightBlue: '#40A6F2', cyan: '#00D9F2' }
-
 const fadeUp = { initial: { opacity: 0, y: 30 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-40px' }, transition: { duration: 0.6, ease: 'easeOut' } }
 const stagger = (i) => ({ ...fadeUp, transition: { ...fadeUp.transition, delay: i * 0.08 } })
 
@@ -57,8 +56,8 @@ const stagger = (i) => ({ ...fadeUp, transition: { ...fadeUp.transition, delay: 
 const SectionHead = ({ tag, title, subtitle, center = false, light = false }) => (
   <motion.div {...fadeUp} className={`space-y-2 sm:space-y-3 ${center ? 'text-center' : ''}`}>
     {tag && <p className={`text-[10px] sm:text-xs font-black tracking-[0.2em] uppercase ${light ? 'text-cyan-400' : 'text-blue-600'}`}>{tag}</p>}
-    <h2 className={`text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black tracking-tight leading-tight ${light ? 'text-white' : ''}`} style={light ? {} : { color: C.darkBlue }}>{title}</h2>
-    {subtitle && <p className={`text-sm sm:text-base lg:text-lg max-w-2xl font-medium leading-relaxed ${center ? 'mx-auto' : ''} ${light ? 'text-blue-200/80' : 'text-slate-500'}`}>{subtitle}</p>}
+    <h2 className={`text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black tracking-tight leading-tight ${light ? 'text-white' : 'text-[#0D2659] dark:text-white'}`}>{title}</h2>
+    {subtitle && <p className={`text-sm sm:text-base lg:text-lg max-w-2xl font-medium leading-relaxed ${center ? 'mx-auto' : ''} ${light ? 'text-blue-200/80' : 'text-slate-500 dark:text-slate-400'}`}>{subtitle}</p>}
   </motion.div>
 )
 
@@ -94,26 +93,28 @@ const LandingPage = () => {
   const gallery = [...[imgGallery1, imgGallery2, imgGallery3, imgGallery4, imgGallery5, imgGallery6], ...[imgGallery1, imgGallery2, imgGallery3, imgGallery4, imgGallery5, imgGallery6]]
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }} className="relative bg-white selection:bg-blue-100">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }} className="relative bg-white dark:bg-slate-950 selection:bg-blue-100 dark:selection:bg-blue-900">
 
       {/* ═══ HERO ═══ */}
-      <section className="relative min-h-[85vh] sm:min-h-screen flex items-center overflow-hidden bg-slate-50/50">
-        <div className="absolute inset-0 w-full h-full bg-grid-slate-100 pointer-events-none [mask-image:linear-gradient(to_bottom,white,transparent)]" />
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-50/50 via-transparent to-transparent opacity-60" />
+      <section className="relative min-h-[85vh] sm:min-h-screen flex items-center overflow-hidden bg-slate-50/50 dark:bg-slate-950">
+        <div className="absolute inset-0 w-full h-full bg-grid-slate-100 dark:opacity-5 pointer-events-none [mask-image:linear-gradient(to_bottom,white,transparent)]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-50/50 dark:from-blue-950/30 via-transparent to-transparent opacity-60" />
 
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-24 sm:pt-32 pb-12 sm:pb-20 grid lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center relative z-10">
           <div className="space-y-6 sm:space-y-8 lg:space-y-10">
             <motion.div {...fadeUp} className="space-y-4 sm:space-y-6">
-              <Badge variant="outline" className="bg-white/80 backdrop-blur-sm border-blue-100 shadow-sm px-3 py-1.5 text-[9px] sm:text-[10px] font-black tracking-[0.15em] uppercase gap-2" style={{ color: C.darkBlue }}>
+              <Badge variant="outline" className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm border-blue-100 dark:border-blue-800 shadow-sm px-3 py-1.5 text-[9px] sm:text-[10px] font-black tracking-[0.15em] uppercase gap-2 text-[#0D2659] dark:text-blue-300">
                 <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" />
                 Chairside Clinical Support
               </Badge>
-              <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black leading-[1.05] tracking-tight" style={{ color: C.darkBlue }}>
-                Precision<br />
-                <span className="bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent">Prosthodontic</span><br />
-                <span className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl">Intelligence.</span>
+              <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black leading-[1.05] tracking-tight text-[#0D2659] dark:text-white">
+                Clinical<br />
+                <span className="bg-gradient-to-r from-blue-600 via-blue-400 to-cyan-500 bg-clip-text text-transparent">Prosthodontic</span><br />
+                <span className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl flex items-center gap-3">
+                  Calculus. <Sparkles className="w-8 h-8 text-yellow-500" />
+                </span>
               </h1>
-              <p className="text-sm sm:text-base lg:text-lg max-w-lg leading-relaxed font-medium" style={{ color: `${C.darkBlue}88` }}>
+              <p className="text-sm sm:text-base lg:text-lg max-w-lg leading-relaxed font-medium text-[#0D2659]/55 dark:text-slate-400">
                 A chairside prosthodontic calculator for clinical decision support, outcome-based pricing, and treatment architecture automation.
               </p>
             </motion.div>
@@ -125,7 +126,7 @@ const LandingPage = () => {
                 </Button>
               </Link>
               <Link to="/about">
-                <Button variant="outline" className="font-bold rounded-xl sm:rounded-2xl px-6 sm:px-8 py-5 sm:py-6 text-sm border-slate-200 shadow-sm bg-white w-full sm:w-auto">
+                <Button variant="outline" className="font-bold rounded-xl sm:rounded-2xl px-6 sm:px-8 py-5 sm:py-6 text-sm border-slate-200 dark:border-slate-700 shadow-sm bg-white dark:bg-slate-800 dark:text-white w-full sm:w-auto">
                   <Phone className="w-4 h-4 text-blue-500 mr-1" /> Contact Us
                 </Button>
               </Link>
@@ -134,7 +135,7 @@ const LandingPage = () => {
             <motion.div {...fadeUp} transition={{ delay: 0.25 }} className="flex gap-6 sm:gap-8 pt-2 sm:pt-4">
               {[{ v: '99.8%', l: 'Accuracy' }, { v: '7+', l: 'Treatments' }, { v: '<3s', l: 'Estimate' }].map((s, i) => (
                 <div key={i}>
-                  <p className="text-xl sm:text-2xl font-black" style={{ color: C.darkBlue }}>{s.v}</p>
+                  <p className="text-xl sm:text-2xl font-black text-[#0D2659] dark:text-white">{s.v}</p>
                   <p className="text-[9px] sm:text-[10px] font-bold tracking-widest text-slate-400 uppercase">{s.l}</p>
                 </div>
               ))}
@@ -145,12 +146,12 @@ const LandingPage = () => {
             <motion.div animate={{ y: [0, -12, 0] }} transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }} className="absolute top-[8%] left-[2%] sm:left-[5%] z-20 w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-xl rotate-[-12deg]">
               <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
             </motion.div>
-            <motion.div animate={{ y: [0, 10, 0] }} transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }} className="absolute bottom-[12%] right-[2%] sm:right-[5%] z-20 px-4 py-2.5 bg-white rounded-xl sm:rounded-2xl shadow-xl border border-slate-100">
+            <motion.div animate={{ y: [0, 10, 0] }} transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }} className="absolute bottom-[12%] right-[2%] sm:right-[5%] z-20 px-4 py-2.5 bg-white dark:bg-slate-800 rounded-xl sm:rounded-2xl shadow-xl border border-slate-100 dark:border-slate-700">
               <p className="text-[9px] sm:text-[10px] font-black text-cyan-500 tracking-widest">24H DENTAL</p>
-              <p className="text-xs sm:text-sm font-black" style={{ color: C.darkBlue }}>+91 98765 43210</p>
+              <p className="text-xs sm:text-sm font-black text-[#0D2659] dark:text-white">+91 98765 43210</p>
             </motion.div>
             <div className="relative z-10 w-[75%] sm:w-[80%] lg:w-full max-w-md">
-              <div className="absolute inset-0 bg-gradient-to-br from-blue-200/40 to-cyan-200/40 rounded-[3rem] blur-3xl scale-110" />
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-200/40 dark:from-blue-600/20 to-cyan-200/40 dark:to-cyan-600/20 rounded-[3rem] blur-3xl scale-110" />
               <img src={imgBanner} alt="Confident Smile" className="relative z-10 w-full object-contain drop-shadow-2xl" />
             </div>
           </motion.div>
@@ -159,14 +160,14 @@ const LandingPage = () => {
 
       {/* ═══ SERVICES ═══ */}
       <section className="relative max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20 lg:py-28">
-        <div className="absolute inset-x-0 top-0 h-full w-screen -ml-[calc((100vw-100%)/2)] bg-slate-50/50 -z-10">
-           <div className="absolute inset-0 w-full h-full bg-grid-slate-100 [mask-image:linear-gradient(to_bottom,white,transparent)]" />
+        <div className="absolute inset-x-0 top-0 h-full w-screen -ml-[calc((100vw-100%)/2)] bg-slate-50/50 dark:bg-slate-900/50 -z-10">
+           <div className="absolute inset-0 w-full h-full bg-grid-slate-100 dark:opacity-5 [mask-image:linear-gradient(to_bottom,white,transparent)]" />
         </div>
         <SectionHead center tag="Clinical Specializations" title={<>Prosthodontic <span className="text-blue-600">Precision</span> Care.</>} subtitle="From removable prosthetics to full mouth rehabilitations — ProstoCalc automates every clinical pricing dimension." />
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8 mt-10 sm:mt-14 lg:mt-20">
           {services.map((s, i) => (
             <motion.div key={i} {...stagger(i)} whileHover={{ y: -8 }}>
-              <Card className="border-slate-100 shadow-lg shadow-slate-200/40 hover:shadow-xl overflow-hidden rounded-2xl sm:rounded-[2rem] h-full transition-all">
+              <Card className="border-slate-100 dark:border-slate-800 shadow-lg shadow-slate-200/40 dark:shadow-black/20 hover:shadow-xl overflow-hidden rounded-2xl sm:rounded-[2rem] h-full transition-all dark:bg-slate-900">
                 <CardContent className="p-5 sm:p-6 lg:p-8 flex flex-col items-center text-center h-full">
                   <div className={`w-full aspect-[4/3] sm:aspect-square bg-gradient-to-br ${s.accent} rounded-xl sm:rounded-[1.5rem] lg:rounded-[2rem] mb-5 sm:mb-6 lg:mb-8 flex items-center justify-center relative overflow-hidden opacity-90`}>
                     <div className="w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 bg-white/90 rounded-xl sm:rounded-2xl lg:rounded-3xl shadow-sm flex items-center justify-center z-10">
@@ -174,9 +175,9 @@ const LandingPage = () => {
                     </div>
                     <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(white 1px, transparent 1px)', backgroundSize: '10px 10px' }} />
                   </div>
-                  <h4 className="text-base sm:text-lg lg:text-xl font-black tracking-tight" style={{ color: C.darkBlue }}>{s.title}</h4>
+                  <h4 className="text-base sm:text-lg lg:text-xl font-black tracking-tight text-[#0D2659] dark:text-white">{s.title}</h4>
                   <p className="text-[9px] sm:text-[10px] font-black text-blue-600 uppercase tracking-widest mt-1">{s.sub}</p>
-                  <p className="text-slate-500 text-xs sm:text-sm leading-relaxed font-medium mt-2 sm:mt-3">{s.desc}</p>
+                  <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm leading-relaxed font-medium mt-2 sm:mt-3">{s.desc}</p>
                 </CardContent>
               </Card>
             </motion.div>
@@ -185,7 +186,7 @@ const LandingPage = () => {
       </section>
 
       {/* ═══ EXPERT / CLINICAL INTELLIGENCE ═══ */}
-      <section className="py-16 sm:py-24 lg:py-32 relative overflow-hidden" style={{ background: `linear-gradient(135deg, ${C.darkBlue}, #132F5E)` }}>
+      <section className="py-16 sm:py-24 lg:py-32 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #0D2659, #132F5E)' }}>
         <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(rgba(0,217,242,0.5) 1px, transparent 1px)', backgroundSize: '35px 35px' }} />
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid lg:grid-cols-2 gap-10 sm:gap-14 lg:gap-20 items-center">
@@ -220,8 +221,8 @@ const LandingPage = () => {
 
       {/* ═══ DIAGNOSTICS ═══ */}
       <section className="relative max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20 lg:py-28">
-        <div className="absolute inset-x-0 top-0 h-full w-screen -ml-[calc((100vw-100%)/2)] bg-slate-50/50 -z-10">
-           <div className="absolute inset-0 w-full h-full bg-grid-slate-100 [mask-image:linear-gradient(to_bottom,white,transparent)]" />
+        <div className="absolute inset-x-0 top-0 h-full w-screen -ml-[calc((100vw-100%)/2)] bg-slate-50/50 dark:bg-slate-900/50 -z-10">
+           <div className="absolute inset-0 w-full h-full bg-grid-slate-100 dark:opacity-5 [mask-image:linear-gradient(to_bottom,white,transparent)]" />
         </div>
         <div className="grid lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center">
           <motion.div {...fadeUp} className="order-2 lg:order-1 relative">
@@ -233,7 +234,7 @@ const LandingPage = () => {
             <SectionHead tag="Advanced Technology" title={<>Clinical Decision<br className="hidden sm:block" />Support System.</>} subtitle="Automate the architectural pricing of your clinical rehabilitations with real-time chairside intelligence." />
             <ul className="space-y-2.5 sm:space-y-3">
               {['Automated Cost Estimation', 'Treatment Complexity Analysis', 'Material Grade Optimization', 'Multi-Stage Financial Planning'].map((item, i) => (
-                <motion.li key={i} {...stagger(i)} className="flex items-center gap-2.5 sm:gap-3 font-bold text-sm sm:text-base" style={{ color: C.darkBlue }}>
+                <motion.li key={i} {...stagger(i)} className="flex items-center gap-2.5 sm:gap-3 font-bold text-sm sm:text-base text-[#0D2659] dark:text-white">
                   <div className="w-2 h-2 rounded-full bg-cyan-400 flex-shrink-0" />{item}
                 </motion.li>
               ))}
@@ -298,11 +299,11 @@ const LandingPage = () => {
         <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6 lg:gap-8">
           {[{ n: 'Structural Pain', img: imgSymptom1 }, { n: 'Sensitivity', img: imgSymptom2 }, { n: 'Gingival Issues', img: imgSymptom3 }, { n: 'Alignment Drift', img: imgSymptom4 }, { n: 'Neural Impact', img: imgSymptom1 }].map((s, i) => (
             <motion.div key={i} {...stagger(i)} whileHover={{ scale: 1.05 }} className="group cursor-pointer text-center space-y-2 sm:space-y-3">
-              <div className="aspect-square bg-white rounded-full p-4 sm:p-5 lg:p-6 shadow-md border border-slate-100 flex items-center justify-center group-hover:border-blue-200 transition-colors relative overflow-hidden">
+              <div className="aspect-square bg-white dark:bg-slate-800 rounded-full p-4 sm:p-5 lg:p-6 shadow-md border border-slate-100 dark:border-slate-700 flex items-center justify-center group-hover:border-blue-200 transition-colors relative overflow-hidden">
                 <img src={s.img} className="w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 object-contain z-10 opacity-70 group-hover:opacity-100 transition-opacity" alt={s.n} />
-                <div className="absolute inset-0 bg-blue-50 opacity-0 group-hover:opacity-50 transition-opacity" />
+                <div className="absolute inset-0 bg-blue-50 dark:bg-blue-900/30 opacity-0 group-hover:opacity-50 transition-opacity" />
               </div>
-              <p className="font-bold text-xs sm:text-sm tracking-tight" style={{ color: C.darkBlue }}>{s.n}</p>
+              <p className="font-bold text-xs sm:text-sm tracking-tight text-[#0D2659] dark:text-white">{s.n}</p>
             </motion.div>
           ))}
         </div>
@@ -345,13 +346,13 @@ const LandingPage = () => {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8 mt-10 sm:mt-14 lg:mt-16">
           {testimonials.map((t, i) => (
             <motion.div key={i} {...stagger(i)} whileHover={{ y: -6 }}>
-              <Card className="border-slate-100 shadow-lg shadow-slate-200/30 rounded-2xl sm:rounded-[2rem] h-full transition-all hover:shadow-xl">
+              <Card className="border-slate-100 dark:border-slate-800 shadow-lg shadow-slate-200/30 dark:shadow-black/20 rounded-2xl sm:rounded-[2rem] h-full transition-all hover:shadow-xl dark:bg-slate-900">
                 <CardContent className="p-5 sm:p-6 lg:p-8 space-y-4 sm:space-y-5">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl overflow-hidden border-2 border-slate-50 shadow-sm flex-shrink-0"><img src={t.img} className="w-full h-full object-cover" alt={t.name} /></div>
-                    <div><h4 className="font-bold text-sm sm:text-base" style={{ color: C.darkBlue }}>{t.name}</h4><p className="text-[8px] sm:text-[9px] font-black text-blue-600 uppercase tracking-widest">{t.role}</p></div>
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl overflow-hidden border-2 border-slate-50 dark:border-slate-700 shadow-sm flex-shrink-0"><img src={t.img} className="w-full h-full object-cover" alt={t.name} /></div>
+                    <div><h4 className="font-bold text-sm sm:text-base text-[#0D2659] dark:text-white">{t.name}</h4><p className="text-[8px] sm:text-[9px] font-black text-blue-600 uppercase tracking-widest">{t.role}</p></div>
                   </div>
-                  <p className="text-slate-500 font-medium italic leading-relaxed text-xs sm:text-sm">"{t.text}"</p>
+                  <p className="text-slate-500 dark:text-slate-400 font-medium italic leading-relaxed text-xs sm:text-sm">"{t.text}"</p>
                   <div className="flex gap-0.5 text-yellow-400">{[...Array(5)].map((_, j) => <Star key={j} className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />)}</div>
                 </CardContent>
               </Card>
@@ -369,13 +370,13 @@ const LandingPage = () => {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
           {features.map((f, i) => (
             <motion.div key={i} {...stagger(i)} whileHover={{ y: -5 }}>
-              <Card className="border-slate-100 shadow-sm hover:shadow-xl hover:shadow-blue-500/5 rounded-2xl sm:rounded-[2rem] h-full transition-all group overflow-hidden">
+              <Card className="border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-blue-500/5 rounded-2xl sm:rounded-[2rem] h-full transition-all group overflow-hidden dark:bg-slate-900">
                 <CardContent className="p-6 sm:p-8 lg:p-10 relative">
                   <div className="absolute top-6 right-6 opacity-[0.03] scale-[2] group-hover:scale-[3] transition-transform duration-700">{f.icon}</div>
                   <Badge variant="outline" className="text-[8px] sm:text-[9px] font-black text-blue-600 uppercase tracking-wider mb-4 sm:mb-6">{f.tag}</Badge>
-                  <div className="w-12 h-12 sm:w-13 sm:h-13 lg:w-14 lg:h-14 bg-slate-50 rounded-xl sm:rounded-2xl flex items-center justify-center mb-4 sm:mb-5 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">{f.icon}</div>
-                  <h3 className="text-lg sm:text-xl font-black mb-2 sm:mb-3 tracking-tight" style={{ color: C.darkBlue }}>{f.title}</h3>
-                  <p className="text-slate-500 leading-relaxed text-xs sm:text-sm">{f.desc}</p>
+                  <div className="w-12 h-12 sm:w-13 sm:h-13 lg:w-14 lg:h-14 bg-slate-50 dark:bg-slate-800 rounded-xl sm:rounded-2xl flex items-center justify-center mb-4 sm:mb-5 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">{f.icon}</div>
+                  <h3 className="text-lg sm:text-xl font-black mb-2 sm:mb-3 tracking-tight text-[#0D2659] dark:text-white">{f.title}</h3>
+                  <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-xs sm:text-sm">{f.desc}</p>
                 </CardContent>
               </Card>
             </motion.div>
@@ -412,8 +413,8 @@ const LandingPage = () => {
                 { icon: <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-500" />, t: 'Outcome Predictions', d: 'AI-powered treatment outcome predictions integrated with real-time clinical data.' },
               ].map((item, i) => (
                 <div key={i} className="flex gap-3 sm:gap-4">
-                  <div className="flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 bg-white rounded-lg sm:rounded-xl shadow-sm border border-slate-100 flex items-center justify-center">{item.icon}</div>
-                  <div><h4 className="text-sm sm:text-base font-black" style={{ color: C.darkBlue }}>{item.t}</h4><p className="text-slate-500 text-xs sm:text-sm leading-relaxed mt-0.5 sm:mt-1">{item.d}</p></div>
+                  <div className="flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 bg-white dark:bg-slate-800 rounded-lg sm:rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center justify-center">{item.icon}</div>
+                  <div><h4 className="text-sm sm:text-base font-black text-[#0D2659] dark:text-white">{item.t}</h4><p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm leading-relaxed mt-0.5 sm:mt-1">{item.d}</p></div>
                 </div>
               ))}
             </div>
@@ -426,12 +427,12 @@ const LandingPage = () => {
 
       {/* ═══ STATS ═══ */}
       <Separator />
-      <section className="py-12 sm:py-16 lg:py-20 bg-white">
+      <section className="py-12 sm:py-16 lg:py-20 bg-white dark:bg-slate-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8 lg:gap-12 text-center">
             {stats.map((s, i) => (
               <motion.div key={i} {...stagger(i)} className="space-y-1">
-                <p className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tighter" style={{ color: C.darkBlue }}>{s.value}</p>
+                <p className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tighter text-[#0D2659] dark:text-white">{s.value}</p>
                 <p className="text-[9px] sm:text-[10px] font-black tracking-widest text-slate-400 uppercase">{s.label}</p>
               </motion.div>
             ))}
@@ -443,7 +444,7 @@ const LandingPage = () => {
       {/* ═══ BLOGS ═══ */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-24">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-10 sm:mb-14 lg:mb-16">
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight" style={{ color: C.darkBlue }}>Clinical Insights.</h2>
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-[#0D2659] dark:text-white">Clinical Insights.</h2>
           <Button variant="link" className="text-blue-600 font-black text-xs sm:text-sm uppercase tracking-widest p-0 h-auto">View All <ArrowRight className="w-4 h-4 ml-1" /></Button>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
@@ -454,7 +455,7 @@ const LandingPage = () => {
               </div>
               <div>
                 <p className="text-[8px] sm:text-[9px] font-black text-blue-600 uppercase tracking-widest">{b.d}</p>
-                <h4 className="text-sm sm:text-base lg:text-lg font-black tracking-tight mt-1 group-hover:text-blue-600 transition-colors" style={{ color: C.darkBlue }}>{b.t}</h4>
+                <h4 className="text-sm sm:text-base lg:text-lg font-black tracking-tight mt-1 group-hover:text-blue-600 transition-colors text-[#0D2659] dark:text-white">{b.t}</h4>
               </div>
             </motion.div>
           ))}
@@ -462,24 +463,27 @@ const LandingPage = () => {
       </section>
 
       {/* ═══ FOOTER ═══ */}
-      <footer className="border-t border-slate-100" style={{ background: 'linear-gradient(180deg, #FAFCFF, #F0F5FF)' }}>
+      <footer className="border-t border-slate-100 dark:border-slate-800 bg-gradient-to-b from-[#FAFCFF] to-[#F0F5FF] dark:from-slate-900 dark:to-slate-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-12 lg:py-16">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 sm:gap-10 lg:gap-12 mb-8 sm:mb-12">
             <div className="col-span-2 sm:col-span-1 space-y-3 sm:space-y-4">
-              <h3 className="text-lg sm:text-xl font-black" style={{ color: C.darkBlue }}>ProstoCalc</h3>
-              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">Chairside prosthodontic calculator for clinical decision support and outcome pricing.</p>
-              <div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" /><span className="text-[8px] sm:text-[9px] font-mono font-bold tracking-widest text-slate-400">CLINICAL v3.2</span></div>
+              <div className="flex items-center gap-2">
+                <img src="/logo.svg" className="w-8 h-8" alt="Logo" />
+                <h3 className="text-lg sm:text-xl font-black text-[#0D2659] dark:text-white">ProstoCalc</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">Precision calculus for modern prosthodontics. Automating the architecture of clinical success.</p>
+              <div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" /><span className="text-[8px] sm:text-[9px] font-mono font-bold tracking-widest text-slate-400">ENGINE: V3.4_STABLE</span></div>
             </div>
             <div className="space-y-3 sm:space-y-4">
-              <h4 className="text-[10px] sm:text-xs font-black tracking-widest uppercase" style={{ color: C.darkBlue }}>Quick Links</h4>
+              <h4 className="text-[10px] sm:text-xs font-black tracking-widest uppercase text-[#0D2659] dark:text-white">Quick Links</h4>
               {['Home', 'About', 'Services'].map(l => <a key={l} href="#" className="block text-xs sm:text-sm text-slate-500 hover:text-blue-600 transition-colors font-medium">{l}</a>)}
             </div>
             <div className="space-y-3 sm:space-y-4">
-              <h4 className="text-[10px] sm:text-xs font-black tracking-widest uppercase" style={{ color: C.darkBlue }}>Platform</h4>
+              <h4 className="text-[10px] sm:text-xs font-black tracking-widest uppercase text-[#0D2659] dark:text-white">Platform</h4>
               {['Cost Estimator', 'Treatment Plans', 'AI Reports'].map(l => <a key={l} href="#" className="block text-xs sm:text-sm text-slate-500 hover:text-blue-600 transition-colors font-medium">{l}</a>)}
             </div>
             <div className="space-y-3 sm:space-y-4">
-              <h4 className="text-[10px] sm:text-xs font-black tracking-widest uppercase" style={{ color: C.darkBlue }}>Contact</h4>
+              <h4 className="text-[10px] sm:text-xs font-black tracking-widest uppercase text-[#0D2659] dark:text-white">Contact</h4>
               <div className="flex items-center gap-2 sm:gap-3"><img src={imgFooterCall} className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-50" alt="" /><span className="text-xs sm:text-sm text-slate-500">+91 98765 43210</span></div>
               <div className="flex items-center gap-2 sm:gap-3"><img src={imgFooterLocation} className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-50" alt="" /><span className="text-xs sm:text-sm text-slate-500">Mumbai, India</span></div>
               <div className="flex items-center gap-2 sm:gap-3"><img src={imgFooterTime} className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-50" alt="" /><span className="text-xs sm:text-sm text-slate-500">Mon - Sat: 9AM - 8PM</span></div>

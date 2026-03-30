@@ -3,7 +3,11 @@ import Foundation
 
 struct AIHybridCostEstimatorView: View {
     let dentistId: Int
+    var patientName: String? = nil
+    var dentistName: String? = nil
+    
     @State private var treatmentType = "Extraction"
+    @State private var treatments: [String] = []
     @State private var teethCount = 1
     @State private var sessions = 1
     @State private var complexity: CoreMLCostEstimator.TreatmentComplexity = .medium
@@ -12,174 +16,169 @@ struct AIHybridCostEstimatorView: View {
     @State private var estimation: CoreMLCostEstimator.EstimationResult?
     @State private var aiExplanation = ""
     @State private var isCalculatingServer = false
+    @State private var isEstimatingLocal = false
     @State private var customCosts: [String: Double] = [:]
     @State private var isLoadingCosts = true
-    
-    let treatments = ["Extraction", "Crown", "Implant", "CD", "RPD", "RCT", "FMR"]
     
     var onAddPlan: (Double, String, String) -> Void // cost, explanation, treatmentName
     
     var body: some View {
         ZStack {
+            // Assuming this is your custom background
             DentalBackgroundView(animate: true, isDentist: true)
                 .ignoresSafeArea()
             
-            ScrollView {
-                VStack(spacing: 25) {
-                    // Header
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("NANOBOT ON-DEVICE AI")
-                                .font(.system(size: 10, weight: .black))
-                                .tracking(2)
-                                .foregroundColor(.teal)
-                            Text("Hybrid Estimation Engine")
-                                .font(.system(size: 24, weight: .bold, design: .rounded))
-                                .foregroundColor(.dentalDarkBlue)
-                        }
-                        Spacer()
-                        ZStack {
-                            Circle().fill(Color.teal.opacity(0.1)).frame(width: 44, height: 44)
-                            Image(systemName: "cpu.fill").foregroundColor(.teal)
-                        }
-                    }
-                    .padding(.horizontal, 25)
-                    .padding(.top, 30)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 24) {
+                    headerSection
                     
-                    // Main Estimation Card
                     if let est = estimation {
                         premiumEstimationCard(est)
                     }
                     
-                    // Parameter Selection Tabs
-                    VStack(spacing: 20) {
-                        clinicalParameterSection
-                        complexitySection
-                    }
-                    .padding(.horizontal, 20)
+                    clinicalParameterSection
+                    complexitySection
                     
-                    // Professional AI Action
-                    Button(action: runServerAI) {
-                        HStack(spacing: 12) {
-                            if isCalculatingServer {
-                                ProgressView().tint(.white)
-                            } else {
-                                Image(systemName: "sparkles.tv.fill")
-                                Text("Generate Full Clinical Breakdown")
-                            }
-                        }
-                        .font(.system(size: 14, weight: .black))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 18)
-                        .background(
-                            LinearGradient(colors: [Color.teal, Color(hex: "0D9488")], startPoint: .leading, endPoint: .trailing)
-                        )
-                        .cornerRadius(18)
-                        .shadow(color: .teal.opacity(0.3), radius: 15, y: 8)
-                    }
-                    .padding(.horizontal, 20)
-                    .disabled(isCalculatingServer)
+                    serverAIActionSection
                     
                     if !aiExplanation.isEmpty {
                         clinicalJustificationCard
                     }
                     
-                    // Final Action
-                    Button(action: {
-                        if let est = estimation {
-                            onAddPlan(est.baseCost, aiExplanation, treatmentType)
-                        }
-                    }) {
-                        HStack {
-                            Text("Inject into Treatment Design")
-                            Image(systemName: "arrow.up.right.circle.fill")
-                        }
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 18)
-                        .background(Color.dentalDarkBlue)
-                        .cornerRadius(20)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 40)
+                    injectButtonSection
                 }
+                .padding(.vertical, 20)
             }
         }
         .onAppear(perform: loadData)
-        .onChange(of: treatmentType) { _ in updateEstimation() }
-        .onChange(of: teethCount) { _ in updateEstimation() }
-        .onChange(of: sessions) { _ in updateEstimation() }
-        .onChange(of: complexity) { _ in updateEstimation() }
-        .onChange(of: material) { _ in updateEstimation() }
+        // Trigger background estimation when parameters change
+        .onChange(of: treatmentType) { _ in updateEstimationAsync() }
+        .onChange(of: teethCount) { _ in updateEstimationAsync() }
+        .onChange(of: sessions) { _ in updateEstimationAsync() }
+        .onChange(of: complexity) { _ in updateEstimationAsync() }
+        .onChange(of: material) { _ in updateEstimationAsync() }
+    }
+    
+    // MARK: - View Components
+    
+    private var headerSection: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("NANOBOT ON-DEVICE AI")
+                    .font(.system(size: 11, weight: .heavy))
+                    .tracking(2)
+                    .foregroundColor(.teal)
+                
+                Text("Hybrid Engine")
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .foregroundColor(Color("DentalDarkBlue", bundle: nil)) // Use your hex or asset here
+            }
+            Spacer()
+            ZStack {
+                Circle().fill(Color.teal.opacity(0.12)).frame(width: 48, height: 48)
+                Image(systemName: "cpu.fill").font(.title3).foregroundColor(.teal)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 10)
     }
     
     private var clinicalParameterSection: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            Label("CLINICAL PARAMETERS", systemImage: "list.bullet.rectangle.portrait")
-                .font(.system(size: 10, weight: .black))
+        VStack(alignment: .leading, spacing: 16) {
+            Label("CLINICAL PARAMETERS", systemImage: "list.clipboard.fill")
+                .font(.system(size: 12, weight: .black))
                 .foregroundColor(.secondary)
+                .padding(.horizontal, 4)
             
             VStack(spacing: 0) {
+                // Procedure Picker (FIXED RESPONSIVENESS)
                 HStack {
                     Text("Procedure")
-                        .font(.system(size: 15, weight: .semibold))
-                    Spacer()
-                    Picker("", selection: $treatmentType) {
-                        ForEach(treatments, id: \.self) { Text($0).tag($0) }
+                        .font(.system(size: 16, weight: .semibold))
+                    
+                    Spacer(minLength: 16)
+                    
+                    if treatments.isEmpty {
+                        ProgressView().scaleEffect(0.8)
+                    } else {
+                        Menu {
+                            ForEach(treatments, id: \.self) { treatment in
+                                Button(action: {
+                                    self.treatmentType = treatment
+                                }) {
+                                    Text(treatment)
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(treatmentType)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .lineLimit(1) // Prevents multi-line wrapping
+                                    .minimumScaleFactor(0.6) // Dynamically shrinks long text
+                                    .truncationMode(.tail)
+                                
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.system(size: 11, weight: .bold))
+                            }
+                            .foregroundColor(.teal)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(Color.teal.opacity(0.12))
+                            .cornerRadius(10)
+                        }
                     }
-                    .pickerStyle(.menu)
-                    .tint(.teal)
                 }
                 .padding(.vertical, 12)
                 
-                Divider().background(Color.gray.opacity(0.1))
+                Divider().opacity(0.5)
                 
+                // Units Stepper
                 Stepper(value: $teethCount, in: 1...32) {
                     HStack {
                         Text("Units / Teeth")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                         Spacer()
                         Text("\(teethCount)")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundColor(.teal)
+                            .padding(.trailing, 8)
                     }
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 14)
                 
-                Divider().background(Color.gray.opacity(0.1))
+                Divider().opacity(0.5)
                 
+                // Sessions Stepper
                 Stepper(value: $sessions, in: 1...10) {
                     HStack {
                         Text("Expected Sessions")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                         Spacer()
                         Text("\(sessions)")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundColor(.teal)
+                            .padding(.trailing, 8)
                     }
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 14)
             }
-            .padding(20)
-            .background(Color.white.opacity(0.9))
-            .cornerRadius(24)
-            .shadow(color: .black.opacity(0.02), radius: 10, y: 5)
+            .modifier(CardStyleModifier())
         }
+        .padding(.horizontal, 24)
     }
     
     private var complexitySection: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            Label("COMPLEXITY & MATERIAL", systemImage: "cube.transparent")
-                .font(.system(size: 10, weight: .black))
+        VStack(alignment: .leading, spacing: 16) {
+            Label("COMPLEXITY & MATERIAL", systemImage: "cube.transparent.fill")
+                .font(.system(size: 12, weight: .black))
                 .foregroundColor(.secondary)
+                .padding(.horizontal, 4)
             
             VStack(spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Bio-Complexity Level")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.primary)
+                        .font(.system(size: 14, weight: .semibold))
+                    
                     Picker("Complexity", selection: $complexity) {
                         ForEach(CoreMLCostEstimator.TreatmentComplexity.allCases, id: \.self) {
                             Text($0.rawValue).tag($0)
@@ -190,8 +189,8 @@ struct AIHybridCostEstimatorView: View {
                 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Material Classification")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.primary)
+                        .font(.system(size: 14, weight: .semibold))
+                    
                     Picker("Material", selection: $material) {
                         ForEach(CoreMLCostEstimator.MaterialType.allCases, id: \.self) {
                             Text($0.rawValue).tag($0)
@@ -200,149 +199,261 @@ struct AIHybridCostEstimatorView: View {
                     .pickerStyle(.segmented)
                 }
             }
-            .padding(20)
-            .background(Color.white.opacity(0.9))
-            .cornerRadius(24)
-            .shadow(color: .black.opacity(0.02), radius: 10, y: 5)
+            .modifier(CardStyleModifier())
         }
+        .padding(.horizontal, 24)
     }
     
     private func premiumEstimationCard(_ est: CoreMLCostEstimator.EstimationResult) -> some View {
-        VStack(spacing: 15) {
-            HStack {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("ON-DEVICE SLM PREDICTION")
-                        .font(.system(size: 9, weight: .black))
-                        .tracking(1)
+        VStack(alignment: .leading, spacing: 20) {
+            // Header
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(est.engineVersion?.uppercased() ?? "ON-DEVICE PREDICTION")
+                        .font(.system(size: 11, weight: .black))
+                        .tracking(1.2)
                         .foregroundColor(.teal)
-                    Text("₹\(Int(est.baseCost))")
-                        .font(.system(size: 38, weight: .black, design: .rounded))
-                        .foregroundColor(.dentalDarkBlue)
+                    
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("₹")
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .foregroundColor(.teal)
+                        Text("\(Int(est.baseCost))")
+                            .font(.system(size: 42, weight: .black, design: .rounded))
+                            .foregroundColor(.primary)
+                    }
                 }
                 Spacer()
-                ZStack {
-                    Circle().fill(Color.teal.opacity(0.1)).frame(width: 50, height: 50)
+                
+                if isEstimatingLocal {
+                    ProgressView()
+                        .frame(width: 44, height: 44)
+                } else {
                     Image(systemName: "checkmark.shield.fill")
-                        .font(.system(size: 20))
+                        .font(.system(size: 28))
                         .foregroundColor(.teal)
                 }
             }
             
-            HStack(spacing: 30) {
-                VStack(alignment: .leading, spacing: 2) {
+            Divider().opacity(0.5)
+            
+            // Metrics Section
+            HStack(alignment: .top, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("CONFIDENCE")
-                        .font(.system(size: 8, weight: .bold))
+                        .font(.system(size: 11, weight: .bold))
                         .foregroundColor(.secondary)
-                    Text("\(Int(est.confidenceScore * 100))%")
-                        .font(.system(size: 14, weight: .black))
-                        .foregroundColor(.teal)
+                    
+                    HStack {
+                        Text("\(Int(est.confidenceScore * 100))%")
+                            .font(.system(size: 18, weight: .black))
+                            .foregroundColor(.teal)
+                        
+                        ProgressView(value: est.confidenceScore)
+                            .tint(.teal)
+                            .frame(maxWidth: 80)
+                    }
                 }
                 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("PROJECTED RANGE")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundColor(.secondary)
-                    Text("₹\(Int(est.minRange)) - ₹\(Int(est.maxRange))")
-                        .font(.system(size: 14, weight: .black))
-                        .foregroundColor(.dentalDarkBlue)
-                }
                 Spacer()
+                
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("PROJECTED RANGE")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.secondary)
+                    
+                    Text("₹\(Int(est.minRange)) – ₹\(Int(est.maxRange))")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.primary)
+                }
             }
-            .padding(.top, 5)
         }
-        .padding(25)
-        .background(Color.white)
-        .cornerRadius(28)
-        .shadow(color: .teal.opacity(0.1), radius: 20, y: 10)
-        .padding(.horizontal, 20)
+        .padding(24)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color(UIColor.systemBackground))
+                .shadow(color: Color.teal.opacity(0.15), radius: 20, y: 10)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(Color.teal.opacity(0.1), lineWidth: 1)
+        )
+        .padding(.horizontal, 24)
+    }
+    
+    private var serverAIActionSection: some View {
+        Button(action: runServerAI) {
+            HStack(spacing: 12) {
+                if isCalculatingServer {
+                    ProgressView().tint(.white)
+                    Text("Analyzing Clinical Data...")
+                } else {
+                    Image(systemName: "sparkles")
+                    Text("Generate Clinical Breakdown")
+                }
+            }
+            .font(.system(size: 16, weight: .bold))
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+            .background(
+                LinearGradient(colors: [.teal, Color(red: 0.05, green: 0.58, blue: 0.53)], startPoint: .leading, endPoint: .trailing)
+            )
+            .cornerRadius(18)
+            .shadow(color: .teal.opacity(0.3), radius: 10, y: 5)
+        }
+        .padding(.horizontal, 24)
+        .disabled(isCalculatingServer)
     }
     
     private var clinicalJustificationCard: some View {
-        VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "sparkles")
+                Image(systemName: "doc.text.viewfinder")
                     .foregroundColor(.teal)
-                Text("CLINICAL ANALYTICS")
-                    .font(.system(size: 10, weight: .black))
+                Text("AI CLINICAL ANALYTICS")
+                    .font(.system(size: 11, weight: .black))
                     .tracking(1.5)
                     .foregroundColor(.teal)
             }
             
             Text(aiExplanation)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(.dentalDarkBlue.opacity(0.8))
-                .lineSpacing(6)
+                .font(.system(size: 15, weight: .regular))
+                .foregroundColor(.primary.opacity(0.9))
+                .lineSpacing(4)
             
-            HStack(spacing: 8) {
-                Circle().fill(Color.green).frame(width: 6, height: 6)
+            HStack(spacing: 6) {
+                Circle().fill(Color.green).frame(width: 8, height: 8)
                 Text("Proprietary Medical Protocol Applied")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundColor(.secondary)
             }
+            .padding(.top, 4)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.9))
-        .cornerRadius(24)
-        .padding(.horizontal, 20)
+        .modifier(CardStyleModifier())
+        .padding(.horizontal, 24)
     }
+    
+    private var injectButtonSection: some View {
+        Button(action: {
+            if let est = estimation {
+                onAddPlan(est.baseCost, aiExplanation, treatmentType)
+            }
+        }) {
+            HStack {
+                Text("Inject into Treatment Design")
+                Image(systemName: "arrow.up.right")
+            }
+            .font(.system(size: 16, weight: .bold))
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+            .background(Color.primary) // Adapts beautifully to light/dark mode
+            .cornerRadius(18)
+            .shadow(color: Color.black.opacity(0.2), radius: 10, y: 5)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 20)
+    }
+    
+    // MARK: - Logic / Methods
     
     private func loadData() {
         isLoadingCosts = true
+        self.treatments = ["Extraction", "Crown", "Implant", "CD", "RPD", "RCT", "FMR"]
+        
         APIService.getTreatmentCatalog(dentistId: dentistId) { result in
             DispatchQueue.main.async {
                 self.isLoadingCosts = false
                 if case .success(let data) = result {
                     var map: [String: Double] = [:]
+                    var treatmentNames: [String] = []
+                    
                     for item in data {
                         if let name = item["name"] as? String,
                            let cost = item["effective_cost"] as? Double {
                             map[name] = cost
+                            treatmentNames.append(name)
                         }
                     }
+                    
                     self.customCosts = map
-                    updateEstimation()
+                    if !treatmentNames.isEmpty {
+                        self.treatments = treatmentNames
+                        if !treatmentNames.contains(self.treatmentType) {
+                            self.treatmentType = treatmentNames[0]
+                        }
+                    }
+                    self.updateEstimationAsync()
                 }
             }
         }
     }
     
-    private func updateEstimation() {
-        self.estimation = CoreMLCostEstimator.estimate(
-            treatmentType: treatmentType,
-            teethCount: teethCount,
-            sessions: sessions,
-            complexity: complexity,
-            material: material,
-            customPricelist: customCosts
-        )
+    private func updateEstimationAsync() {
+        guard !treatments.isEmpty, treatments.contains(treatmentType) else { return }
+        
+        isEstimatingLocal = true
+        
+        // Capture state values before going to background thread
+        let tType = treatmentType
+        let tCount = teethCount
+        let sCount = sessions
+        let cLevel = complexity
+        let mType = material
+        let costs = customCosts
+        
+        DispatchQueue.global(qos: .userInitiated).async {
+            let newEstimation = CoreMLCostEstimator.estimate(
+                treatmentType: tType,
+                teethCount: tCount,
+                sessions: sCount,
+                complexity: cLevel,
+                material: mType,
+                customPricelist: costs
+            )
+            
+            DispatchQueue.main.async {
+                self.estimation = newEstimation
+                self.isEstimatingLocal = false
+            }
+        }
     }
     
     private func runServerAI() {
         isCalculatingServer = true
-        let payload: [String: Any] = [
-            "dentist_id": dentistId,
-            "treatment_type": treatmentType,
-            "complexity": complexity.rawValue,
-            "material": material.rawValue,
-            "teeth_count": teethCount
-        ]
         
-        APIService.getServerAICostAnalysis(data: payload) { result in
+        CoreMLCostEstimator.estimateWithAI(
+            treatmentType: treatmentType,
+            teethCount: teethCount,
+            complexity: complexity,
+            material: material,
+            dentistId: dentistId,
+            patientName: patientName,
+            dentistName: dentistName
+        ) { result in
             DispatchQueue.main.async {
                 self.isCalculatingServer = false
-                if case .success(let data) = result {
-                    self.aiExplanation = data["clinical_justification"] as? String ?? ""
-                    let finalCost = Double(String(describing: data["total_cost"] ?? "0")) ?? 0.0
-                    
-                    self.estimation = CoreMLCostEstimator.EstimationResult(
-                        baseCost: finalCost,
-                        minRange: finalCost * 0.98,
-                        maxRange: finalCost * 1.02,
-                        confidenceScore: 0.99
-                    )
+                switch result {
+                case .success(let (est, explanation)):
+                    self.estimation = est
+                    self.aiExplanation = explanation
+                case .failure(let error):
+                    print("AI Error: \(error.localizedDescription)")
                 }
             }
         }
+    }
+}
+
+// MARK: - Reusable Modifiers
+
+struct CardStyleModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(20)
+            .background(Color(UIColor.systemBackground).opacity(0.95))
+            .cornerRadius(20)
+            .shadow(color: Color.black.opacity(0.04), radius: 10, y: 4)
     }
 }

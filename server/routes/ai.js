@@ -1,38 +1,6 @@
 const express = require('express');
 const router = express.Router();
-let pipeline;
-
-// Initialize the pipeline
-async function initializeModel() {
-    if (!pipeline) {
-        const transformers = await import('@huggingface/transformers');
-        pipeline = transformers.pipeline;
-    }
-    return pipeline;
-}
-
-let generator = null;
-
-async function getGenerator() {
-    if (!generator) {
-        console.log("Loading Llama-3.2-1B Clinical Engine...");
-        const transformers = await import('@huggingface/transformers');
-        const { pipeline, env } = transformers;
-
-        // Configure local cache
-        env.allowLocalModels = true;
-        env.cacheDir = './models';
-
-        // Using Llama-3.2-1B-Instruct for superior medical reasoning
-        generator = await pipeline('text-generation', 'Xenova/Llama-3.2-1B-Instruct');
-        console.log("Llama-3.2 Model loaded successfully");
-    }
-    return generator;
-}
-
-// Initial load disabled to prevent startup crashes if models are corrupted.
-// Model will load on-demand during the first request to /ai/generate.
-// getGenerator().catch(err => console.error("Error loading model:", err));
+const { chatWithAI } = require('../utils/ai');
 
 router.post('/generate', async (req, res) => {
     try {
@@ -41,18 +9,34 @@ router.post('/generate', async (req, res) => {
             return res.status(400).json({ error: "Prompt is required" });
         }
 
-        const gen = await getGenerator();
-        const output = await gen(prompt, {
-            max_new_tokens: 100,
-            temperature: 0.7,
-            repetition_penalty: 1.2
-        });
-
-        res.json({ result: output[0].generated_text });
+        const result = await chatWithAI(prompt);
+        res.json({ result });
     } catch (error) {
         console.error("AI Generation Error:", error);
-        res.status(500).json({ error: "Failed to generate AI response" });
+        res.status(500).json({ error: "Failed to generate AI response", details: error.message });
     }
 });
 
-module.exports = { router, getGenerator };
+// Chat assistant endpoint
+router.post('/chat', async (req, res) => {
+    try {
+        const { message } = req.body;
+        if (!message) {
+            return res.status(400).json({ error: "Message is required" });
+        }
+
+        const response = await chatWithAI(message);
+        res.json({ success: true, response });
+    } catch (error) {
+        console.error("AI Chat Error:", error);
+
+        const fallbackResponse = "I'm currently having trouble connecting to my AI brain. Please try again in a few moments, or contact support if the issue persists.";
+        res.json({
+            success: true,
+            response: fallbackResponse,
+            note: "System fallback enabled"
+        });
+    }
+});
+
+module.exports = router;

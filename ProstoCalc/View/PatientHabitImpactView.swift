@@ -54,6 +54,7 @@ struct PatientHabitImpactView: View {
                 Button(action: { dismiss() }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.teal)
                 }
             }
         }

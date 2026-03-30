@@ -3,6 +3,81 @@ const router = express.Router();
 const db = require('../db');
 const axios = require('axios');
 
+// --- DATABASE SETUP ---
+const setupQueries = [
+    `CREATE TABLE IF NOT EXISTS exercises (
+        id VARCHAR(50) PRIMARY KEY,
+        title VARCHAR(255) NOT NULL,
+        level VARCHAR(50),
+        duration_minutes INT,
+        icon_name VARCHAR(50),
+        color_theme VARCHAR(50),
+        description TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS exercise_logs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        exercise_id VARCHAR(50) NOT NULL,
+        completion_date DATE NOT NULL,
+        duration_performed INT,
+        reps_performed INT,
+        status VARCHAR(50),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS patient_exercise_settings (
+        user_id INT PRIMARY KEY,
+        morning_reminder BOOLEAN DEFAULT TRUE,
+        evening_reminder BOOLEAN DEFAULT TRUE,
+        smart_reminders BOOLEAN DEFAULT TRUE,
+        morning_time TIME DEFAULT '09:00:00',
+        evening_time TIME DEFAULT '20:00:00',
+        daily_goal_minutes INT DEFAULT 15
+    )`
+];
+
+(async () => {
+    try {
+        // --- RESILIENT EXERCISES TABLE SETUP ---
+        // Check if table exists and has the 'title' column
+        let recreateTable = false;
+        try {
+            const [columns] = await db.query('SHOW COLUMNS FROM exercises');
+            const columnNames = columns.map(c => c.Field);
+            if (!columnNames.includes('title') || !columnNames.includes('duration_minutes')) {
+                console.log("Schema mismatch detected in 'exercises' table. Recreating...");
+                recreateTable = true;
+            }
+        } catch (err) {
+            // Table likely doesn't exist
+            recreateTable = true;
+        }
+
+        if (recreateTable) {
+            await db.execute('DROP TABLE IF EXISTS exercises');
+            await db.execute(setupQueries[0]); // Create exercises table
+        }
+
+        // Create other tables if they don't exist
+        for (let i = 1; i < setupQueries.length; i++) {
+            await db.execute(setupQueries[i]);
+        }
+        
+        // Insert default exercises if none exist or table was just recreated
+        const [rows] = await db.query('SELECT COUNT(*) as count FROM exercises');
+        if (rows[0].count === 0) {
+            await db.query(`
+                INSERT INTO exercises (id, title, level, duration_minutes, icon_name, color_theme, description) VALUES
+                ('lat_jaw', 'Lateral Jaw Calibration', 'Beginner', 5, 'Zap', 'blue', 'Focus on gentle side-to-side jaw movements to improve joint mobility.'),
+                ('mouth_exp', 'Mouth Opening Expansion', 'Intermediate', 8, 'Dumbbell', 'indigo', 'Gradual vertical stretching to increase inter-incisal distance.'),
+                ('soft_tissue', 'Soft Tissue Massage', 'Expert', 12, 'ShieldCheck', 'cyan', 'Intra-oral massage techniques to release fibrotic bands and tension.')
+            `);
+        }
+        console.log("Exercise tracker tables initialized successfully.");
+    } catch (err) {
+        console.error("Critical error during Exercise table initialization:", err);
+    }
+})();
+
 // Get all exercises
 router.get('/exercises', async (req, res) => {
     try {
@@ -55,11 +130,19 @@ router.get('/exercise-progress/:userId', async (req, res) => {
     const today = new Date().toISOString().split('T')[0];
 
     try {
-        // Get completed logs for today
+        // Get completed logs for today with explicit date formatting to avoid timezone shifts
         const [logs] = await db.query(
-            'SELECT * FROM exercise_logs WHERE user_id = ? AND completion_date = ?',
+            `SELECT 
+                id, user_id, exercise_id, 
+                DATE_FORMAT(completion_date, '%Y-%m-%d') as completion_date,
+                duration_performed, reps_performed, status 
+            FROM exercise_logs 
+            WHERE user_id = ? AND completion_date = ?`,
             [userId, today]
         );
+
+        // Calculate total minutes today server-side
+        const totalMinutesToday = logs.reduce((sum, l) => sum + (parseInt(l.duration_performed) || 0), 0);
 
         // Get total exercise count
         const [[{ total }]] = await db.query('SELECT COUNT(*) as total FROM exercises');
@@ -84,9 +167,11 @@ router.get('/exercise-progress/:userId', async (req, res) => {
                 totalExercises: total,
                 completionRate: total > 0 ? (logs.length / total) * 100 : 0,
                 completedIds: logs.map(l => l.exercise_id),
+                total_minutes_today: totalMinutesToday,
                 currentOpening,
                 improvement,
-                streak
+                streak,
+                daily_logs: logs
             }
         });
     } catch (error) {
@@ -161,10 +246,12 @@ router.post('/log-exercise', async (req, res) => {
         return res.status(400).json({ status: 'error', message: 'Missing userId' });
     }
 
+    const finalReps = reps === undefined ? null : reps;
+
     try {
         const [result] = await db.execute(
             'INSERT INTO exercise_logs (user_id, exercise_id, completion_date, duration_performed, reps_performed, status) VALUES (?, ?, ?, ?, ?, ?)',
-            [finalUserId, finalExerciseId, today, duration, reps, status || 'completed']
+            [finalUserId, finalExerciseId, today, duration, finalReps, status || 'completed']
         );
 
         console.log('✅ Exercise Logged. Insert ID:', result.insertId);
@@ -290,18 +377,20 @@ router.post('/analyze-progress', async (req, res) => {
             }
         `;
 
-        const response = await axios.post('https://api.mistral.ai/v1/chat/completions', {
-            model: "mistral-small-latest",
+        const aiServerUrl = process.env.AI_SERVER_URL || 'http://localhost:5000/api/chat';
+        console.log(`[Exercise AI] Forwarding request to local AI server: ${aiServerUrl}`);
+        
+        const response = await axios.post(aiServerUrl, {
             messages: [
                 { role: "system", content: "You are a specialized Myofunctional Therapy AI Assistant. Provide concise, clinical advice for patients recovering from oral surgery or fibrosis." },
                 { role: "user", content: prompt }
             ],
             response_format: { type: "json_object" }
-        }, {
-            headers: { 'Authorization': `Bearer ${process.env.MISTRAL_API_KEY}` }
         });
 
-        const aiContent = JSON.parse(response.data.choices[0].message.content);
+        // The AI server returns Ollama-formatted message by default
+        const content = response.data.message ? response.data.message.content : response.data.choices[0].message.content;
+        const aiContent = typeof content === 'string' ? JSON.parse(content) : content;
 
         // Save to DB
         await db.execute(

@@ -37,10 +37,12 @@ struct SplashView: View {
             ZStack {
                 // 1. Clinical Light Background
                 SplashBackgroundView(animate: phase1_background)
-                
+                    .ignoresSafeArea()
+                    
                 // 2. Floating Clinical Particles
                 HolographicParticleField()
                     .opacity(phase1_background ? 1 : 0)
+                    .ignoresSafeArea()
                 
                 // Content
                 VStack(spacing: 0) {

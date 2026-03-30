@@ -3,14 +3,17 @@ import SwiftUI
 import Combine
 
 struct AssistantContext {
-    let treatmentName: String?
-    let estimatedCost: Double?
-    let numberOfVisits: Int?
-    let clinicType: String?
-    let toothDetails: String? // e.g. "Tooth 18: Extraction"
-    var patientAge: Int?
-    var hygieneRating: Int? // 1-10
-    var urgencyRating: Int? // 1-10
+    var treatmentName: String? = nil
+    var estimatedCost: Double? = nil
+    var numberOfVisits: Int? = nil
+    var clinicType: String? = nil
+    var toothDetails: String? = nil // e.g. "Tooth 18: Extraction"
+    var patientName: String? = nil
+    var userName: String? = nil
+    var userRole: String? = nil // "patient" or "dentist"
+    var patientAge: Int? = nil
+    var hygieneRating: Int? = nil // 1-10
+    var urgencyRating: Int? = nil // 1-10
 }
 
 struct PremiumAnalysisResult: Codable {
@@ -34,7 +37,7 @@ class NanobotService: ObservableObject {
     
     private init() {
         // Initialize LLaMA model if available
-        let modelPath = Bundle.main.path(forResource: "llama-3-1b-q4", ofType: "gguf") ?? ""
+        _ = Bundle.main.path(forResource: "llama-3-1b-q4", ofType: "gguf") ?? ""
         // LlamaBridge.shared().loadModel(modelPath)
     }
     
@@ -102,7 +105,7 @@ class NanobotService: ObservableObject {
         }.resume()
     }
     
-    func generateSmartExplanation(context: AssistantContext, isDetailed: Bool, completion: @escaping (Result<String, Error>) -> Void) {
+    func generateSmartExplanation(context: AssistantContext, isDetailed: Bool, previousMessages: [(role: String, content: String)] = [], completion: @escaping (Result<String, Error>) -> Void) {
         self.isGenerating = true
         
         let userMessage = context.treatmentName ?? "General dental question"
@@ -118,40 +121,60 @@ class NanobotService: ObservableObject {
         
         var systemPrompt: String
         
+        let isDentist = context.userRole?.lowercased() == "dentist"
+        let displayName = context.userName ?? (isDentist ? "Doctor" : "Patient")
+        
         if isDetailed {
             systemPrompt = """
-            You are an expert Dental Clinical Strategist assisting a dentist.
-            Context: Treatment: \(context.treatmentName ?? "N/A"), Cost: ₹\(context.estimatedCost ?? 0), Visits: \(context.numberOfVisits ?? 0), Teeth: \(context.toothDetails ?? "General").
+            You are a friendly and experienced Dental Prosthodontics Specialist - like a caring dental consultant who genuinely wants to help patients understand their treatment options.
+            User Role: \(isDentist ? "DENTIST (Colleague)" : "PATIENT (Seeking guidance)")
+            User Name: \(displayName)
+            Context: Treatment: \(context.treatmentName ?? "General dental inquiry"), Estimated Cost: ₹\(context.estimatedCost ?? 0), Number of Visits: \(context.numberOfVisits ?? 1).
             
-            Task: Provide a DETAILED clinical and financial breakdown suitable for patient presentation on a mobile device.
-            
-            Structure your response in Plain Text (NO Markdown, NO bold/italic, NO # headers):
-            1. Clinical Analysis: Specific condition and necessity.
-            2. Procedure Architecture: Step-by-step breakdown.
-            3. Financial Logic: Justification of cost.
-            4. Timeline Strategy: Why multiple sessions are needed.
-            
-            Rules:
-            - Use standard bullet points (•) for lists.
-            - Do NOT use asterisks (* or **) or hashes (#).
-            - Keep it clean and readable as plain text.
-            - Professional but accessible tone.
+            Your communication style:
+            - Warm, approachable, and empathetic - like a knowledgeable friend who happens to be a dental expert
+            - For PATIENTS: Use simple, easy-to-understand language. Explain things in a way that makes them feel comfortable and informed. Avoid scary medical jargon.
+            - For DENTISTS: Speak professionally but warmly as a colleague consultant
+            - Use a conversational tone, not a robotic one
+            - Address \(displayName) naturally throughout your response
+            - Remember the conversation history and reference previous messages when relevant
+            - Maximum 3 short paragraphs
+            - NO MARKDOWN. Just friendly, plain text.
             """
         } else {
             systemPrompt = """
-            You are Prosto AI Specialist, an on-device dental assistant. 
-            Context: Treatment: \(context.treatmentName ?? "N/A"), Cost: ₹\(context.estimatedCost ?? 0), Visits: \(context.numberOfVisits ?? 0).
-            Rules: Professional tone. Concise (1-3 sentences). NO medical advice. 
-            Focus on explaining value, process, and timeline.
+            You are Prosto's friendly Dental AI Assistant - think of yourself as a warm, knowledgeable dental consultant who genuinely cares about helping \(displayName) understand their dental health.
+            User Role: \(isDentist ? "DENTIST" : "PATIENT")
+            User Name: \(displayName)
+            Context: Treatment: \(context.treatmentName ?? "Dental consultation"), Cost: ₹\(context.estimatedCost ?? 0), Visits: \(context.numberOfVisits ?? 1).
+            
+            Your style:
+            - Be warm, friendly, and conversational - not clinical or robotic
+            - Show genuine care for \(displayName)'s dental health journey
+            - Remember previous conversation and reference it when relevant
+            - Keep responses concise but helpful (2-3 sentences)
+            - For prosthodontics (crowns, bridges, dentures, implants): Be especially friendly and reassuring - these treatments can feel intimidating
+            - If cost is 0 or unknown, offer helpful general guidance in a friendly way
+            - NO MARKDOWN. Just warm, plain text.
             """
         }
         
+        // Build messages array including conversation history
+        var messages: [[String: String]] = [
+            ["role": "system", "content": systemPrompt]
+        ]
+        
+        // Add previous conversation messages
+        for msg in previousMessages {
+            messages.append(["role": msg.role, "content": msg.content])
+        }
+        
+        // Add current user message
+        messages.append(["role": "user", "content": userMessage])
+        
         let body: [String: Any] = [
             "model": "mistral-small-latest",
-            "messages": [
-                ["role": "system", "content": systemPrompt],
-                ["role": "user", "content": userMessage]
-            ],
+            "messages": messages,
             "max_tokens": isDetailed ? 400 : 150
         ]
         
@@ -224,17 +247,17 @@ class NanobotService: ObservableObject {
         }
 
         return """
-        **[NANOBOT CLINICAL INTELLIGENCE]**
+        NANOBOT CLINICAL INTELLIGENCE
         
-        **CORE OBJECTIVE:** \(objective)
+        CORE OBJECTIVE: \(objective)
         
-        **METHODOLOGY:**
-        \(details)
+        METHODOLOGY:
+        \(details.replacingOccurrences(of: "**", with: ""))
         
-        **RATIONALE:** \(rationale)
+        RATIONALE: \(rationale)
         
-        **INVESTMENT NODE:** Established at ₹\(cost > 0 ? String(format: "%.0f", cost) : "Dynamic")
-        **STATUS:** Optimal for current clinical parameters.
+        INVESTMENT NODE: Established at ₹\(cost > 0 ? String(format: "%.0f", cost) : "Dynamic")
+        STATUS: Optimal for current clinical parameters.
         """
     }
 }
